@@ -7,6 +7,14 @@ const pkg = JSON.parse(
 ) as { bin: Record<string, string>; engines: { node: string }; type: string };
 
 describe("scaffold", () => {
+  it("pins LF checkouts so Windows Git matches Prettier", () => {
+    expect(
+      readFileSync(
+        new URL("../.gitattributes", import.meta.url),
+        "utf8",
+      ).trim(),
+    ).toBe("* text=auto eol=lf");
+  });
   it("publishes an ESM Node 22 CLI with a shebang", () => {
     expect(pkg.type).toBe("module");
     expect(pkg.engines.node).toBe(">=22");
