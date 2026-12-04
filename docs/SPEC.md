@@ -270,7 +270,7 @@ Required typed-error mappings:
 | `LOCKFILE_WRITE` | `error.lockfileWrite` | `path`, `reason` |
 | `COPY_FAILED` | `error.copyFailed` | `path`, `reason` |
 
-Other known application failures also use typed codes and localized UI rendering. `error.partialInstall` is the post-mutation context, not a replacement for the underlying typed error. Never wrap an already rendered download error in another `error.download` message.
+Other known application failures also use typed codes and localized UI rendering. `CoreError` extends `RuntimeError` with `code` and `vars`; `CoreUsageError` extends `UsageError` for unknown packs/skills. `src/ui/errors.ts` maps codes to locale keys. Aggregate errors render each underlying failure separately. Network request/stream and empty-body failures have their own localized codes; raw causes stay separate. Path safety, staging, registry, lockfile validation, and invalid installer inputs also have localized typed codes. `error.partialInstall` is the post-mutation context, not a replacement for the underlying typed error. Never wrap an already rendered download error in another `error.download` message.
 
 ## 7. `list --json` output
 

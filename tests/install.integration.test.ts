@@ -226,7 +226,7 @@ describe("install integration", () => {
         "1",
         options(),
       ),
-    ).rejects.toThrow("repository or commit not found");
+    ).rejects.toThrow("DOWNLOAD_NOT_FOUND");
     expect(fetch).toHaveBeenCalledTimes(2);
     expect(await snapshot(cwd)).toEqual(before);
     expect(await readdir(cwd)).toEqual(["keep.txt"]);
@@ -237,7 +237,7 @@ describe("install integration", () => {
       tarResponse([{ path: "root/LICENSE", body: "license" }]),
     );
     await expect(install(plan, registry, "1", options())).rejects.toThrow(
-      "upstream layout changed",
+      "UPSTREAM_LAYOUT_CHANGED",
     );
     expect(await snapshot(cwd)).toEqual({});
   });
@@ -348,7 +348,7 @@ describe("install integration", () => {
       .mockRejectedValueOnce(new Error("disk full"));
     await expect(
       install(plan, registry, "1", { ...options(), copy }),
-    ).rejects.toThrow("Installation copy failed");
+    ).rejects.toThrow("COPY_FAILED");
     const lock = await readLockfile(cwd);
     expect(lock?.packs.test?.skills).toEqual(["first"]);
     expect(lock?.packs.test?.targets).toEqual([".agents/skills"]);
@@ -363,7 +363,7 @@ describe("install integration", () => {
       await writeFile(join(outside, "keep"), "outside bytes");
       await symlink(outside, join(cwd, ".agents"), "junction");
       await expect(install(plan, registry, "1", options())).rejects.toThrow(
-        "Cannot read lockfile",
+        "UNSAFE_DESTINATION",
       );
       expect(await snapshot(outside)).toEqual({
         keep: Buffer.from("outside bytes").toString("base64"),
@@ -396,7 +396,7 @@ describe("install integration", () => {
         "1",
         options(),
       ),
-    ).rejects.toThrow("Attribution collision");
+    ).rejects.toThrow("ATTRIBUTION_COLLISION");
     expect(await snapshot(cwd)).toEqual({});
   });
 });

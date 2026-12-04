@@ -1,4 +1,4 @@
-import { UsageError } from "../errors.js";
+import { CoreUsageError } from "../errors.js";
 import type { Pack, PlanItem } from "../types.js";
 
 export function resolvePack(
@@ -14,7 +14,7 @@ export function resolvePack(
       ? pack.presets?.find((preset) => preset.id === selection)
       : undefined;
   if (typeof selection === "string" && !preset) {
-    throw new UsageError(`Unknown Superpowers skill or preset: ${selection}`);
+    throw new CoreUsageError("UNKNOWN_SKILL", { id: selection });
   }
   const chosen = new Set(
     preset
@@ -31,7 +31,7 @@ export function resolvePack(
     if (visited.has(name)) continue;
     const skill = byName.get(name);
     if (!skill) {
-      throw new UsageError(`Unknown Superpowers skill or preset: ${name}`);
+      throw new CoreUsageError("UNKNOWN_SKILL", { id: name });
     }
     visited.add(name);
     queue.push(...(skill.requires ?? []));

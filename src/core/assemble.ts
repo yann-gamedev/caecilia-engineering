@@ -8,7 +8,7 @@ import {
 } from "node:fs/promises";
 import { constants } from "node:fs";
 import { basename, join } from "node:path";
-import { RuntimeError } from "../errors.js";
+import { CoreError } from "../errors.js";
 import type { InstallPlan, Pack, SkillEntry } from "../types.js";
 import type { Downloads } from "./download.js";
 import { isMissing, relativePath } from "./paths.js";
@@ -29,11 +29,11 @@ export async function assemble(
   const names = new Set<string>();
   for (const { pack, skills } of plan.items) {
     const repo = downloads.repos.get(pack);
-    if (!repo) throw new RuntimeError("Missing staged repository");
+    if (!repo) throw new CoreError("MISSING_STAGED_REPO", { repo: pack.repo });
     for (const skill of skills) {
       const name = relativePath(skill.name);
       if (name.includes("/") || names.has(name.toLowerCase()))
-        throw new RuntimeError(`Invalid destination skill: ${name}`);
+        throw new CoreError("INVALID_DESTINATION_SKILL", { path: name });
       names.add(name.toLowerCase());
       const source = join(out, name);
       await cp(join(repo, relativePath(skill.path)), source, {
@@ -42,7 +42,7 @@ export async function assemble(
         filter: async (path) => {
           const stat = await lstat(path);
           if (stat.isSymbolicLink() || (!stat.isFile() && !stat.isDirectory()))
-            throw new RuntimeError(`Unsafe staged file: ${path}`);
+            throw new CoreError("UNSAFE_STAGED_FILE", { path });
           return true;
         },
       });
@@ -63,7 +63,7 @@ export async function assemble(
           // Existing upstream attribution cannot be overwritten, even by metadata.
           const existing = await readFile(path, "utf8");
           if (existing !== pack.license.attribution)
-            throw new RuntimeError(`Attribution collision: ${skill.name}`);
+            throw new CoreError("ATTRIBUTION_COLLISION", { path: skill.name });
         } catch (error) {
           if (!isMissing(error)) throw error;
           await writeFile(path, pack.license.attribution, { flag: "wx" });

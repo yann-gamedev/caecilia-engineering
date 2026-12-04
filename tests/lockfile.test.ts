@@ -84,7 +84,9 @@ describe("lockfile", () => {
         JSON.stringify({ ...old, packs: { first: {} } }),
       ]) {
         await writeFile(path, body);
-        await expect(readLockfile(cwd)).rejects.toThrow("Cannot read lockfile");
+        await expect(readLockfile(cwd)).rejects.toThrow(
+          body === "broken" ? "LOCKFILE_READ" : "INVALID_LOCKFILE",
+        );
       }
     } finally {
       await rm(cwd, { recursive: true, force: true });
@@ -97,7 +99,7 @@ describe("lockfile", () => {
       await mkdir(join(cwd, "nested"));
       await writeFile(join(cwd, ".agents"), "keep");
       await expect(writeLockfile(cwd, old)).rejects.toThrow(
-        "Unsafe destination",
+        "UNSAFE_DESTINATION",
       );
       expect(await readFile(join(cwd, ".agents"), "utf8")).toBe("keep");
     } finally {

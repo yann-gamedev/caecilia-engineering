@@ -8,6 +8,7 @@ import { CancelError } from "../errors.js";
 import { detectLocale, t } from "../i18n.js";
 import type { InstallPlan, Lang, Registry, TargetDir } from "../types.js";
 import { done, dryRunAction, notes, summary } from "../ui/format.js";
+import { renderError } from "../ui/errors.js";
 import * as ui from "../ui/prompts.js";
 
 export async function installCommand(
@@ -59,15 +60,7 @@ export async function installCommand(
         progress?.done();
         progress = undefined;
       },
-      onDownloadError: (_pack, error) => {
-        progress?.fail(
-          t(lang, "error.download", {
-            repo: _pack.repo,
-            reason: error instanceof Error ? error.message : String(error),
-          }),
-        );
-        progress = undefined;
-      },
+
       onSkippedLinks: (pack) =>
         ui.warn(t(lang, "warning.links", { pack: pack.name })),
       prompt: (conflict) =>
@@ -109,11 +102,7 @@ export async function installCommand(
       (error instanceof CancelError || signal.aborted)
     )
       throw new CancelError();
-    ui.error(
-      t(lang, "error.runtime", {
-        reason: error instanceof Error ? error.message : String(error),
-      }),
-    );
+    ui.error(renderError(lang, error));
     if (!commit.projectMutated) {
       ui.warn(t(lang, "error.nothingWritten"));
       ui.warn(t(lang, "error.networkHint"));

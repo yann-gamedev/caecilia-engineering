@@ -232,6 +232,83 @@ describe("built CLI", () => {
       await rm(root, { recursive: true, force: true });
     }
   });
+  it.each([
+    ["not-found", "Repositori atau commit yang ditetapkan tidak ditemukan"],
+    ["lockfile", "Tidak bisa menulis lockfile"],
+    ["copy", "Tidak bisa memasang skill"],
+    ["both", "Tidak bisa memasang skill"],
+    ["cancel-lockfile", "Tidak bisa menulis lockfile"],
+  ])(
+    "Indonesian %s error renders once without English application copy",
+    async (mode, message) => {
+      const root = await mkdtemp(join(tmpdir(), "caecilia-error-test-"));
+      const cwd = join(root, "project");
+      const temp = join(root, "tmp");
+      await mkdir(cwd);
+      await mkdir(temp);
+      await writeFile(
+        join(root, "fixture.tgz"),
+        makeTarball([
+          { path: "root/LICENSE", body: "license" },
+          { path: "root/skills/productivity/grill-me/SKILL.md", body: "first" },
+          {
+            path: "root/skills/productivity/grilling/SKILL.md",
+            body: "second",
+          },
+        ]),
+      );
+      try {
+        const result = spawnSync(
+          process.execPath,
+          [
+            "--import",
+            pathToFileURL(resolve("tests/fixtures/cli-preload.mjs")).href,
+            "dist/cli.js",
+            "--yes",
+            "--lang=id",
+            "--target=agents",
+            "--packs=grill-me",
+            "--cwd",
+            cwd,
+          ],
+          {
+            encoding: "utf8",
+            env: {
+              ...process.env,
+              NO_COLOR: "1",
+              TMP: temp,
+              TEMP: temp,
+              TMPDIR: temp,
+              CAECILIA_TEST_ROOT: root,
+              CAECILIA_TEST_MODE: mode,
+            },
+          },
+        );
+        const output = result.stdout + result.stderr;
+        expect(result.status, output).toBe(
+          mode === "cancel-lockfile" ? 130 : 1,
+        );
+        expect(output).toContain(message);
+        expect(output.split(message)).toHaveLength(2);
+        expect(output).not.toMatch(
+          /Download failed|Operation failed|Could not|Installation|Nothing was written|Repository or pinned/,
+        );
+        if (["both", "cancel-lockfile", "lockfile"].includes(mode)) {
+          expect(output).toContain("Tidak bisa menulis lockfile");
+          expect(output.split("LOCKFILE_ATTEMPT")).toHaveLength(2);
+        }
+        if (mode === "cancel-lockfile") {
+          expect(output).toContain("Sudah tersalin lengkap sejauh ini: []");
+          expect(output).not.toContain("Pemasangan dan lockfile selesai");
+        }
+        if (mode !== "not-found")
+          expect(output).toContain("Pemasangan mungkin belum lengkap");
+        expect(await readdir(temp)).toEqual([]);
+      } finally {
+        await rm(root, { recursive: true, force: true });
+      }
+    },
+  );
   it("prints help/version without a TTY", () => {
     const help = run("--help");
     expect(help.status).toBe(0);

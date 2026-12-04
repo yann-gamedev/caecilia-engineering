@@ -276,3 +276,20 @@ Keys are flat, dot-separated. Both files must contain exactly the same keys (enf
 | `registry.validated` | Validated {packs} packs, {skills} skill paths and {licenses} license files at pinned commits. | {packs} pack, {skills} lokasi skill, dan {licenses} file lisensi sudah diperiksa pada commit yang ditetapkan. |
 
 `--help` text is English-only in v1 (flags are English anyway).
+| `error.networkRequest` | Network request failed: {reason} | Permintaan jaringan gagal: {reason} |
+| `error.networkStream` | Network stream failed: {reason} | Aliran jaringan gagal: {reason} |
+| `error.downloadEmptyBody` | Download returned an empty response body. | Unduhan menghasilkan isi respons kosong. |
+| `error.invalidDownloadSource` | Invalid download source: {repo}. | Sumber unduhan tidak valid: {repo}. |
+| `error.invalidLockfile` | Invalid lockfile contents. | Isi lockfile tidak valid. |
+| `error.invalidCwd` | Project cwd must be absolute: {path}. | cwd project harus absolut: {path}. |
+| `error.invalidTarget` | Invalid install target: {path}. | Target pemasangan tidak valid: {path}. |
+| `error.missingConflictPrompt` | Missing conflict prompt. | Prompt konflik tidak tersedia. |
+| `error.invalidConflictChoice` | Invalid conflict choice. | Pilihan konflik tidak valid. |
+| `error.unsafeRelativePath` | Unsafe relative path: {path}. | Path relatif tidak aman: {path}. |
+| `error.unsafeDestination` | Unsafe destination: {path}. | Lokasi tujuan tidak aman: {path}. |
+| `error.missingStagedRepo` | Missing staged repository: {repo}. | Repositori sementara tidak ditemukan: {repo}. |
+| `error.invalidDestinationSkill` | Invalid destination skill: {path}. | Skill tujuan tidak valid: {path}. |
+| `error.unsafeStagedFile` | Unsafe staged file: {path}. | File sementara tidak aman: {path}. |
+| `error.attributionCollision` | Attribution collision: {path}. | Benturan atribusi: {path}. |
+| `error.invalidRegistry` | Invalid registry field: {path}. | Kolom registry tidak valid: {path}. |
+| `error.registryRead` | Could not load registry: {reason} | Tidak bisa memuat registry: {reason} |

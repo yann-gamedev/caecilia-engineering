@@ -1,7 +1,7 @@
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { dirname } from "node:path";
-import { RuntimeError } from "../errors.js";
+import { CoreError, rawReason } from "../errors.js";
 import type { LockedPack, Lockfile, Registry } from "../types.js";
 import { isMissing, safePath } from "./paths.js";
 
@@ -22,7 +22,7 @@ export async function readLockfile(cwd: string): Promise<Lockfile | undefined> {
       typeof lock.packs !== "object" ||
       Array.isArray(lock.packs)
     )
-      throw new Error("Invalid lockfile header");
+      throw new CoreError("INVALID_LOCKFILE");
     for (const entry of Object.values(lock.packs)) {
       if (
         !entry ||
@@ -39,12 +39,17 @@ export async function readLockfile(cwd: string): Promise<Lockfile | undefined> {
         ) ||
         (entry.preset !== undefined && typeof entry.preset !== "string")
       )
-        throw new Error("Invalid locked pack");
+        throw new CoreError("INVALID_LOCKFILE");
     }
     return lock;
   } catch (cause) {
     if (isMissing(cause)) return undefined;
-    throw new RuntimeError("Cannot read lockfile", { cause });
+    if (cause instanceof CoreError) throw cause;
+    throw new CoreError(
+      "LOCKFILE_READ",
+      { path, reason: rawReason(cause) },
+      { cause },
+    );
   }
 }
 
@@ -79,14 +84,25 @@ export async function writeLockfile(
   cwd: string,
   lock: Lockfile,
 ): Promise<void> {
-  const destination = await safePath(cwd, path);
-  await mkdir(dirname(destination), { recursive: true });
-  const temp = await safePath(cwd, `.agents/.caecilia-${randomUUID()}.tmp`);
   try {
-    await writeFile(temp, `${JSON.stringify(lock, null, 2)}\n`, { flag: "wx" });
-    await safePath(cwd, path);
-    await rename(temp, destination);
-  } finally {
-    await rm(temp, { force: true });
+    const destination = await safePath(cwd, path);
+    await mkdir(dirname(destination), { recursive: true });
+    const temp = await safePath(cwd, `.agents/.caecilia-${randomUUID()}.tmp`);
+    try {
+      await writeFile(temp, `${JSON.stringify(lock, null, 2)}\n`, {
+        flag: "wx",
+      });
+      await safePath(cwd, path);
+      await rename(temp, destination);
+    } finally {
+      await rm(temp, { force: true });
+    }
+  } catch (cause) {
+    if (cause instanceof CoreError) throw cause;
+    throw new CoreError(
+      "LOCKFILE_WRITE",
+      { path, reason: rawReason(cause) },
+      { cause },
+    );
   }
 }

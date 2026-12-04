@@ -6,7 +6,7 @@ import { pipeline } from "node:stream/promises";
 import { setTimeout as sleep } from "node:timers/promises";
 import { x } from "tar";
 import { EnvHttpProxyAgent } from "undici";
-import { RuntimeError } from "../errors.js";
+import { CoreError, rawReason } from "../errors.js";
 import type { InstallPlan, Pack, PlanItem } from "../types.js";
 import { relativePath } from "./paths.js";
 
@@ -26,7 +26,11 @@ export interface Downloads {
   repos: Map<Pack, string>;
 }
 
-class RetryError extends Error {}
+class RetryError extends Error {
+  constructor(readonly failure: unknown) {
+    super("RETRY", { cause: failure });
+  }
+}
 
 export async function withDownloads<T>(
   plan: InstallPlan,
@@ -85,7 +89,7 @@ async function download(
 ): Promise<void> {
   const pack = items[0]!.pack;
   if (!/^[\w.-]+\/[\w.-]+$/.test(pack.repo) || !/^[0-9a-f]{40}$/.test(pack.ref))
-    throw new RuntimeError("Invalid download source");
+    throw new CoreError("INVALID_DOWNLOAD_SOURCE", { repo: pack.repo });
   const skills = items.flatMap((item) =>
     item.skills.map((skill) => relativePath(skill.path)),
   );
@@ -120,17 +124,27 @@ async function download(
           init as unknown as RequestInit,
         );
       } catch (cause) {
-        throw new RetryError("network request failed", { cause });
+        throw new RetryError(
+          new CoreError(
+            "NETWORK_REQUEST",
+            { reason: rawReason(cause) },
+            { cause },
+          ),
+        );
       }
       if (!response.ok) {
         await response.body?.cancel();
         if (response.status === 404)
-          throw new RuntimeError("repository or commit not found");
+          throw new CoreError("DOWNLOAD_NOT_FOUND", { repo: pack.repo });
         if (response.status === 429 || response.status >= 500)
           throw new RetryError(`HTTP ${response.status}`);
-        throw new RuntimeError(`HTTP ${response.status}`);
+        throw new CoreError("DOWNLOAD_FAILED", {
+          repo: pack.repo,
+          reason: `HTTP ${response.status}`,
+        });
       }
-      if (!response.body) throw new RetryError("empty response body");
+      if (!response.body)
+        throw new RetryError(new CoreError("DOWNLOAD_EMPTY_BODY"));
       let unsafe: unknown;
       const extract = x({
         cwd: directory,
@@ -185,7 +199,13 @@ async function download(
       } catch (cause) {
         if (unsafe) throw unsafe;
         if (signal.aborted || cause instanceof TypeError)
-          throw new RetryError("network stream failed", { cause });
+          throw new RetryError(
+            new CoreError(
+              "NETWORK_STREAM",
+              { reason: rawReason(cause) },
+              { cause },
+            ),
+          );
         throw cause;
       }
       for (const path of skills) {
@@ -194,20 +214,30 @@ async function download(
             await stat(join(directory, path, "SKILL.md")).catch(() => null)
           )?.isFile()
         )
-          throw new RuntimeError(`upstream layout changed: ${path}`);
+          throw new CoreError("UPSTREAM_LAYOUT_CHANGED", {
+            repo: pack.repo,
+            path,
+          });
       }
       for (const path of licenses) {
         if (!(await stat(join(directory, path)).catch(() => null))?.isFile())
-          throw new RuntimeError(`upstream layout changed: ${path}`);
+          throw new CoreError("UPSTREAM_LAYOUT_CHANGED", {
+            repo: pack.repo,
+            path,
+          });
       }
       return;
     } catch (cause) {
       options.signal?.throwIfAborted();
-      if (!(cause instanceof RetryError) || attempt === 2)
-        throw new RuntimeError(
-          `Download failed: ${pack.repo} (${cause instanceof Error ? cause.message : String(cause)})`,
-          { cause },
+      if (!(cause instanceof RetryError) || attempt === 2) {
+        const failure = cause instanceof RetryError ? cause.failure : cause;
+        if (failure instanceof CoreError) throw failure;
+        throw new CoreError(
+          "DOWNLOAD_FAILED",
+          { repo: pack.repo, reason: rawReason(failure) },
+          { cause: failure },
         );
+      }
       const delay = attempt === 0 ? 1000 : 3000;
       if (options.sleep) await options.sleep(delay);
       else await sleep(delay, undefined, { signal: options.signal });

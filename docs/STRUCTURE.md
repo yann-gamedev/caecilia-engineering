@@ -49,6 +49,7 @@ caecilia-engineering/
 │   │   └── lockfile.ts
 │   └── ui/
 │       ├── prompts.ts                only file importing @clack/prompts
+│       ├── errors.ts                 translates typed core errors once
 │       └── format.ts
 │
 ├── scripts/

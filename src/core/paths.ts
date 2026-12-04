@@ -1,6 +1,6 @@
 import { lstat } from "node:fs/promises";
 import { isAbsolute, join, win32 } from "node:path";
-import { RuntimeError } from "../errors.js";
+import { CoreError } from "../errors.js";
 
 export function isMissing(error: unknown): boolean {
   return (error as NodeJS.ErrnoException).code === "ENOENT";
@@ -24,7 +24,7 @@ export function relativePath(path: string): string {
         /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(part),
     )
   ) {
-    throw new RuntimeError(`Unsafe relative path: ${path}`);
+    throw new CoreError("UNSAFE_RELATIVE_PATH", { path });
   }
   return parts.join("/");
 }
@@ -40,7 +40,7 @@ export async function safePath(root: string, path: string): Promise<string> {
         stat.isSymbolicLink() ||
         (index < parts.length && !stat.isDirectory())
       )
-        throw new RuntimeError(`Unsafe destination: ${current}`);
+        throw new CoreError("UNSAFE_DESTINATION", { path: current });
     } catch (error) {
       if (!isMissing(error)) throw error;
     }

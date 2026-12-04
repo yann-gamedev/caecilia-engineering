@@ -99,7 +99,7 @@ describe("downloads", () => {
     const sleep = vi.fn().mockResolvedValue(undefined);
     await expect(
       withDownloads(plan, "1", async () => {}, { fetch, sleep, env: {} }),
-    ).rejects.toThrow("network request failed");
+    ).rejects.toThrow("NETWORK_REQUEST");
     expect(fetch).toHaveBeenCalledTimes(3);
   });
 
@@ -110,7 +110,7 @@ describe("downloads", () => {
     await expect(
       withDownloads(plan, "1", async () => {}, { fetch, env: {} }),
     ).rejects.toThrow(
-      status === 404 ? "repository or commit not found" : "HTTP 403",
+      status === 404 ? "DOWNLOAD_NOT_FOUND" : "DOWNLOAD_FAILED",
     );
     expect(fetch).toHaveBeenCalledOnce();
   });
@@ -128,7 +128,7 @@ describe("downloads", () => {
       .mockImplementation(async () => tarResponse([{ path, body: "bad" }]));
     await expect(
       withDownloads(plan, "1", async () => {}, { fetch, env: {} }),
-    ).rejects.toThrow("Unsafe relative path");
+    ).rejects.toThrow("UNSAFE_RELATIVE_PATH");
     expect(fetch).toHaveBeenCalledOnce();
   });
 
@@ -176,7 +176,7 @@ describe("downloads", () => {
       );
     await expect(
       withDownloads(plan, "1", async () => {}, { fetch, env: {} }),
-    ).rejects.toThrow("upstream layout changed: skills/test");
+    ).rejects.toThrow("UPSTREAM_LAYOUT_CHANGED");
   });
 
   it("uses a 60s timeout and retries timed-out attempts", async () => {
@@ -190,7 +190,7 @@ describe("downloads", () => {
     try {
       await expect(
         withDownloads(plan, "1", async () => {}, { fetch, sleep, env: {} }),
-      ).rejects.toThrow("network stream failed");
+      ).rejects.toThrow("NETWORK_STREAM");
       expect(timeout.mock.calls).toEqual([[60_000], [60_000], [60_000]]);
     } finally {
       timeout.mockRestore();

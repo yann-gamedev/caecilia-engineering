@@ -3,8 +3,9 @@ import { parseArgs } from "./args.js";
 import { installCommand } from "./commands/install.js";
 import { listCommand } from "./commands/list.js";
 import { loadRegistry } from "./core/registry.js";
-import { CancelError, UsageError } from "./errors.js";
+import { CancelError, CoreUsageError, UsageError } from "./errors.js";
 import { detectLocale, t } from "./i18n.js";
+import { renderError } from "./ui/errors.js";
 import * as ui from "./ui/prompts.js";
 
 const { version } = JSON.parse(
@@ -54,15 +55,15 @@ try {
     ui.cancel(t(lang, "cancel"));
     process.exitCode = 130;
   } else if (error instanceof UsageError) {
-    console.error(error.message);
+    console.error(
+      error instanceof CoreUsageError
+        ? renderError(lang, error)
+        : error.message,
+    );
     console.error(t(lang, "help.text"));
     process.exitCode = error.exitCode;
   } else {
-    console.error(
-      t(lang, "error.runtime", {
-        reason: error instanceof Error ? error.message : String(error),
-      }),
-    );
+    console.error(renderError(lang, error));
     process.exitCode = 1;
   }
 } finally {

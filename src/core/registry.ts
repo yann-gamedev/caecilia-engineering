@@ -1,12 +1,12 @@
 import { readFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
-import { RuntimeError, UsageError } from "../errors.js";
+import { CoreError, CoreUsageError, rawReason } from "../errors.js";
 import type { Pack, Registry } from "../types.js";
 
 type ObjectValue = Record<string, unknown>;
 
 function check(condition: unknown, field: string): asserts condition {
-  if (!condition) throw new RuntimeError(`Invalid registry: ${field}`);
+  if (!condition) throw new CoreError("INVALID_REGISTRY", { path: field });
 }
 
 function object(value: unknown, field: string): ObjectValue {
@@ -118,13 +118,21 @@ export async function loadRegistry(
     assertValid(value);
     return value;
   } catch (cause) {
-    if (cause instanceof RuntimeError) throw cause;
-    throw new RuntimeError("Cannot load registry", { cause });
+    if (cause instanceof CoreError) throw cause;
+    throw new CoreError(
+      "REGISTRY_READ",
+      { reason: rawReason(cause) },
+      { cause },
+    );
   }
 }
 
 export function getPack(registry: Registry, id: string): Pack {
   const pack = registry.packs.find((pack) => pack.id === id);
-  if (!pack) throw new UsageError(`Unknown pack: ${id}`);
+  if (!pack)
+    throw new CoreUsageError("UNKNOWN_PACK", {
+      id,
+      list: registry.packs.map((pack) => pack.id).join(", "),
+    });
   return pack;
 }

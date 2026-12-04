@@ -1,6 +1,6 @@
 import { cp, lstat, mkdir, rm } from "node:fs/promises";
 import { dirname, isAbsolute } from "node:path";
-import { RuntimeError } from "../errors.js";
+import { CoreError, rawReason } from "../errors.js";
 import type {
   InstallPlan,
   LockedPack,
@@ -49,7 +49,7 @@ export async function install(
   options: InstallOptions = {},
 ): Promise<{ actions: InstallAction[]; lockfile: Lockfile | undefined }> {
   if (!isAbsolute(plan.cwd))
-    throw new RuntimeError("Project cwd must be absolute");
+    throw new CoreError("INVALID_CWD", { path: plan.cwd });
   const old = await readLockfile(plan.cwd);
   return withDownloads(
     plan,
@@ -62,7 +62,7 @@ export async function install(
       // Resolve all prompts before copying so prompt cancellation writes nothing.
       for (const target of plan.targets) {
         if (target !== ".agents/skills" && target !== ".claude/skills")
-          throw new RuntimeError("Invalid install target");
+          throw new CoreError("INVALID_TARGET", { path: target });
         for (const entry of assembled) {
           const destination = await safePath(
             plan.cwd,
@@ -81,7 +81,7 @@ export async function install(
             else if (all) action = all;
             else {
               if (!options.prompt)
-                throw new RuntimeError("Missing conflict prompt");
+                throw new CoreError("MISSING_CONFLICT_PROMPT");
               const ours =
                 old?.packs[entry.pack.id]?.skills.includes(entry.skill.name) ??
                 false;
@@ -96,7 +96,7 @@ export async function install(
                   choice,
                 )
               )
-                throw new RuntimeError("Invalid conflict choice");
+                throw new CoreError("INVALID_CONFLICT_CHOICE");
               if (choice === "skipAll") all = "skip";
               if (choice === "overwriteAll") all = "overwrite";
               action =
@@ -123,14 +123,17 @@ export async function install(
       };
       const updates: Record<string, LockedPack> = {};
       let failure: unknown;
+      let failedPath = "";
       try {
         for (const action of actions) {
           if (commit.signals >= 2) break;
           if (action.action === "skip") continue;
+          failedPath = `${action.target}/${action.skill.name}`;
           const destination = await safePath(
             plan.cwd,
             `${action.target}/${action.skill.name}`,
           );
+          if (commit.signals >= 2) break;
           if (!commit.projectMutated) {
             // Commit boundary: no await between the last abort check and mkdir.
             options.signal?.throwIfAborted();
@@ -167,7 +170,14 @@ export async function install(
         }
       } catch (cause) {
         if (!commit.projectMutated) throw cause;
-        failure = cause;
+        failure =
+          cause instanceof CoreError
+            ? cause
+            : new CoreError(
+                "COPY_FAILED",
+                { path: failedPath, reason: rawReason(cause) },
+                { cause },
+              );
       }
       const lockfile = Object.keys(updates).length
         ? mergeLockfile(old, updates, registry, version)
@@ -176,13 +186,11 @@ export async function install(
         try {
           await writeLockfile(plan.cwd, lockfile);
         } catch (cause) {
-          throw new RuntimeError("Cannot write lockfile", {
-            cause: failure ? new AggregateError([failure, cause]) : cause,
-          });
+          if (failure) throw new AggregateError([failure, cause]);
+          throw cause;
         }
       }
-      if (failure)
-        throw new RuntimeError("Installation copy failed", { cause: failure });
+      if (failure) throw failure;
       return { actions, lockfile };
     },
     options,
