@@ -1,0 +1,9 @@
+# Supplied context is read-only; format implementation files only.
+AGENTS.md
+CLAUDE.md
+docs/
+registry.json
+dist/
+coverage/
+node_modules/
+package-lock.json

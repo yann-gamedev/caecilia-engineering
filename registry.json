@@ -1,0 +1,217 @@
+{
+  "$schema": "./schema/registry.schema.json",
+  "registryVersion": 1,
+  "updatedAt": "2026-12-04",
+  "packs": [
+    {
+      "id": "superpowers",
+      "name": "Superpowers",
+      "repo": "obra/superpowers",
+      "ref": "22f0b463e7a5e579904dd6211a520321035526f7",
+      "license": { "spdx": "MIT", "files": ["LICENSE"] },
+      "selectable": true,
+      "description": {
+        "en": "Full dev workflow: brainstorm, plan, TDD, debug, code review",
+        "id": "Alur kerja dev lengkap: brainstorm, rencana, TDD, debug, code review"
+      },
+      "notes": {
+        "en": ["Installed without the upstream session-start hook, so 'using-superpowers' is not loaded automatically. Ask your agent to use it, or reference it in AGENTS.md."],
+        "id": ["Dipasang tanpa session-start hook bawaan, jadi 'using-superpowers' tidak termuat otomatis. Minta agent memakainya, atau sebutkan di AGENTS.md."]
+      },
+      "skills": [
+        { "name": "using-superpowers", "path": "skills/using-superpowers", "recommends": ["brainstorming", "systematic-debugging", "requesting-code-review", "subagent-driven-development"] },
+        { "name": "brainstorming", "path": "skills/brainstorming", "requires": ["writing-plans"] },
+        { "name": "writing-plans", "path": "skills/writing-plans", "requires": ["subagent-driven-development", "using-git-worktrees"], "recommends": ["executing-plans"] },
+        { "name": "executing-plans", "path": "skills/executing-plans", "requires": ["test-driven-development", "verification-before-completion", "finishing-a-development-branch", "using-git-worktrees"], "recommends": ["systematic-debugging", "requesting-code-review", "subagent-driven-development"] },
+        { "name": "subagent-driven-development", "path": "skills/subagent-driven-development", "requires": ["finishing-a-development-branch", "using-git-worktrees"], "recommends": ["requesting-code-review"] },
+        { "name": "dispatching-parallel-agents", "path": "skills/dispatching-parallel-agents" },
+        { "name": "using-git-worktrees", "path": "skills/using-git-worktrees" },
+        { "name": "finishing-a-development-branch", "path": "skills/finishing-a-development-branch" },
+        { "name": "test-driven-development", "path": "skills/test-driven-development" },
+        { "name": "systematic-debugging", "path": "skills/systematic-debugging", "recommends": ["test-driven-development", "verification-before-completion"] },
+        { "name": "verification-before-completion", "path": "skills/verification-before-completion" },
+        { "name": "requesting-code-review", "path": "skills/requesting-code-review" },
+        { "name": "receiving-code-review", "path": "skills/receiving-code-review" },
+        { "name": "writing-skills", "path": "skills/writing-skills", "requires": ["test-driven-development"] },
+        { "name": "diagnosing-superpowers", "path": "skills/diagnosing-superpowers" }
+      ],
+      "presets": [
+        {
+          "id": "full",
+          "label": { "en": "Full workflow (all 15 skills)", "id": "Alur lengkap (semua 15 skill)" },
+          "skills": "*"
+        },
+        {
+          "id": "core",
+          "label": { "en": "Core: brainstorm → plan → execute", "id": "Inti: brainstorm → rencana → eksekusi" },
+          "skills": ["using-superpowers", "brainstorming", "writing-plans", "executing-plans"]
+        },
+        {
+          "id": "quality",
+          "label": { "en": "Quality only: TDD, debugging, verification, review", "id": "Kualitas saja: TDD, debugging, verifikasi, review" },
+          "skills": ["test-driven-development", "systematic-debugging", "verification-before-completion", "requesting-code-review", "receiving-code-review"]
+        }
+      ]
+    },
+    {
+      "id": "ponytail",
+      "name": "Ponytail",
+      "repo": "DietrichGebert/ponytail",
+      "ref": "ebd8654c2c627f721eb8f9c0d1bd4090a29f9e10",
+      "license": { "spdx": "MIT", "files": ["LICENSE"] },
+      "selectable": false,
+      "description": {
+        "en": "Lazy senior dev mode: smallest change that fully solves the task, plus audit and review",
+        "id": "Mode senior dev malas: perubahan terkecil yang tuntas, plus audit dan review"
+      },
+      "skills": [
+        { "name": "ponytail", "path": "skills/ponytail" },
+        { "name": "ponytail-audit", "path": "skills/ponytail-audit" },
+        { "name": "ponytail-review", "path": "skills/ponytail-review" },
+        { "name": "ponytail-debt", "path": "skills/ponytail-debt" },
+        { "name": "ponytail-gain", "path": "skills/ponytail-gain" },
+        { "name": "ponytail-help", "path": "skills/ponytail-help" }
+      ]
+    },
+    {
+      "id": "caveman",
+      "name": "Caveman",
+      "repo": "juliusbrussee/caveman",
+      "ref": "41d4d9afb04a62a4ced3285326998b44895493b1",
+      "license": { "spdx": "Apache-2.0", "files": ["LICENSE", "NOTICE"] },
+      "selectable": false,
+      "description": {
+        "en": "Terse, token-saving replies plus focused modes: surgical patch, safe refactor, migration",
+        "id": "Jawaban ringkas hemat token plus mode fokus: surgical patch, safe refactor, migrasi"
+      },
+      "notes": {
+        "en": [
+          "Caveman Cloud skills (setup, discover, manage, optimize, learn) and 'cavecrew' (needs subagent definitions) are not installed.",
+          "'caveman-stats' only works in Claude Code."
+        ],
+        "id": [
+          "Skill Caveman Cloud (setup, discover, manage, optimize, learn) dan 'cavecrew' (butuh definisi subagent) tidak dipasang.",
+          "'caveman-stats' hanya berfungsi di Claude Code."
+        ]
+      },
+      "skills": [
+        { "name": "caveman", "path": "skills/caveman" },
+        { "name": "ultracave", "path": "skills/ultracave" },
+        { "name": "megacave", "path": "skills/megacave" },
+        { "name": "caveman-help", "path": "skills/caveman-help" },
+        { "name": "caveman-commit", "path": "skills/caveman-commit" },
+        { "name": "caveman-compress", "path": "skills/caveman-compress" },
+        { "name": "caveman-review", "path": "skills/caveman-review" },
+        { "name": "caveman-evidence-review", "path": "skills/caveman-evidence-review" },
+        { "name": "caveman-explore", "path": "skills/caveman-explore" },
+        { "name": "caveman-stats", "path": "skills/caveman-stats" },
+        { "name": "investigate-first", "path": "skills/investigate-first" },
+        { "name": "lean-build", "path": "skills/lean-build" },
+        { "name": "surgical-patch", "path": "skills/surgical-patch" },
+        { "name": "safe-refactor", "path": "skills/safe-refactor" },
+        { "name": "migration", "path": "skills/migration" },
+        { "name": "verify-and-stop", "path": "skills/verify-and-stop" }
+      ]
+    },
+    {
+      "id": "ui-ux-pro-max",
+      "name": "UI/UX Pro Max",
+      "repo": "nextlevelbuilder/ui-ux-pro-max-skill",
+      "ref": "16ee3db4d23d249c57e95f25f0517ab1d80ffd1d",
+      "license": { "spdx": "MIT", "files": ["LICENSE"] },
+      "selectable": false,
+      "description": {
+        "en": "UI/UX design intelligence: styles, palettes, fonts, design systems, banners, slides (~11 MB)",
+        "id": "Kecerdasan desain UI/UX: gaya, palet, font, design system, banner, slide (~11 MB)"
+      },
+      "notes": {
+        "en": ["Search scripts need Python 3 (python, python3 or py -3). No pip packages required."],
+        "id": ["Skrip pencarian butuh Python 3 (python, python3 atau py -3). Tanpa paket pip tambahan."]
+      },
+      "skills": [
+        { "name": "ui-ux-pro-max", "path": ".claude/skills/ui-ux-pro-max" },
+        { "name": "design", "path": ".claude/skills/design" },
+        { "name": "design-system", "path": ".claude/skills/design-system" },
+        { "name": "ui-styling", "path": ".claude/skills/ui-styling" },
+        { "name": "brand", "path": ".claude/skills/brand" },
+        { "name": "banner-design", "path": ".claude/skills/banner-design" },
+        { "name": "slides", "path": ".claude/skills/slides" }
+      ]
+    },
+    {
+      "id": "anti-slop",
+      "name": "Anti Slop",
+      "repo": "miqdadbadjuber/anti-slop",
+      "ref": "6437589dbe16b664f2f4e09ec93d66ab3452b3b5",
+      "license": { "spdx": "MIT", "files": ["LICENSE"] },
+      "selectable": false,
+      "description": {
+        "en": "Rules that stop generic AI output in code comments, copy, UI, accessibility and mobile layout",
+        "id": "Aturan anti output AI generik di komentar kode, copy, UI, aksesibilitas, dan layout mobile"
+      },
+      "skills": [
+        { "name": "antislop", "path": "skills/antislop" },
+        { "name": "antislop-code", "path": "skills/antislop-code" },
+        { "name": "antislop-copywriting", "path": "skills/antislop-copywriting" },
+        { "name": "antislop-ui", "path": "skills/antislop-ui" },
+        { "name": "antislop-human", "path": "skills/antislop-human" },
+        { "name": "antislop-layoutmobile", "path": "skills/antislop-layoutmobile" },
+        { "name": "antislop-pixel", "path": "skills/antislop-pixel" }
+      ]
+    },
+    {
+      "id": "unslop",
+      "name": "Unslop",
+      "repo": "heydamir/unslop",
+      "ref": "620163eedb3529d9cd23a3994ed8d287d06f760d",
+      "license": {
+        "spdx": "CC-BY-4.0",
+        "files": ["LICENSE"],
+        "attribution": "\"unslop\" by Damir Sokolovsky (https://github.com/heydamir/unslop), licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Not modified."
+      },
+      "selectable": false,
+      "description": {
+        "en": "Turns vibecoded, AI-looking UI into a designed interface with its own character",
+        "id": "Mengubah UI hasil vibecoding yang terlihat AI menjadi antarmuka berkarakter"
+      },
+      "skills": [
+        { "name": "unslop", "path": "skills/unslop" }
+      ]
+    },
+    {
+      "id": "rea",
+      "name": "REA",
+      "repo": "morluto/rea",
+      "ref": "b56f5d32e631f5093f337ce14279c10493ba378f",
+      "license": { "spdx": "MIT", "files": ["LICENSE"] },
+      "selectable": false,
+      "description": {
+        "en": "Evidence-first reverse engineering of binaries, APKs, Electron apps and websites",
+        "id": "Reverse engineering berbasis bukti untuk binary, APK, aplikasi Electron, dan website"
+      },
+      "notes": {
+        "en": ["This skill drives the REA toolkit. Install the REA CLI/MCP separately: https://github.com/morluto/rea"],
+        "id": ["Skill ini menjalankan toolkit REA. Pasang CLI/MCP REA terpisah: https://github.com/morluto/rea"]
+      },
+      "skills": [
+        { "name": "reverse-engineer-anything", "path": ".agents/skills/reverse-engineer-anything" }
+      ]
+    },
+    {
+      "id": "grill-me",
+      "name": "Grill Me",
+      "repo": "mattpocock/skills",
+      "ref": "e4d08bbd9e963d9c2ffabefe892a6b2e7f3d1ed1",
+      "license": { "spdx": "MIT", "files": ["LICENSE"] },
+      "selectable": false,
+      "description": {
+        "en": "Relentless interview that stress-tests a plan before you commit to it",
+        "id": "Wawancara tanpa ampun untuk menguji rencana sebelum dijalankan"
+      },
+      "skills": [
+        { "name": "grill-me", "path": "skills/productivity/grill-me" },
+        { "name": "grilling", "path": "skills/productivity/grilling" }
+      ]
+    }
+  ]
+}
