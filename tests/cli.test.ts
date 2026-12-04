@@ -106,6 +106,67 @@ describe("built CLI", () => {
       }
     },
   );
+  it("failed overwrite removal reports partial install even before any copy", async () => {
+    const root = await mkdtemp(join(tmpdir(), "caecilia-remove-test-"));
+    const cwd = join(root, "project");
+    const temp = join(root, "tmp");
+    await mkdir(join(cwd, ".agents/skills/grill-me"), { recursive: true });
+    await mkdir(temp);
+    await writeFile(join(cwd, ".agents/skills/grill-me/SKILL.md"), "old bytes");
+    await writeFile(
+      join(cwd, ".agents/skills/grill-me/keep.txt"),
+      "still here",
+    );
+    await writeFile(
+      join(root, "fixture.tgz"),
+      makeTarball([
+        { path: "root/LICENSE", body: "license" },
+        { path: "root/skills/productivity/grill-me/SKILL.md", body: "first" },
+        { path: "root/skills/productivity/grilling/SKILL.md", body: "second" },
+      ]),
+    );
+    try {
+      const result = spawnSync(
+        process.execPath,
+        [
+          "--import",
+          pathToFileURL(resolve("tests/fixtures/cli-preload.mjs")).href,
+          "dist/cli.js",
+          "--yes",
+          "--force",
+          "--lang=en",
+          "--target=agents",
+          "--packs=grill-me",
+          "--cwd",
+          cwd,
+        ],
+        {
+          encoding: "utf8",
+          env: {
+            ...process.env,
+            NO_COLOR: "1",
+            TMP: temp,
+            TEMP: temp,
+            TMPDIR: temp,
+            CAECILIA_TEST_ROOT: root,
+            CAECILIA_TEST_MODE: "remove",
+          },
+        },
+      );
+      const output = result.stdout + result.stderr;
+      expect(result.status, output).toBe(1);
+      expect(output).toContain(
+        "Installation may be incomplete. Fully written skills: []",
+      );
+      expect(output).not.toContain("Nothing was written to your project.");
+      expect(await readdir(join(cwd, ".agents/skills/grill-me"))).toEqual([
+        "keep.txt",
+      ]);
+      expect(await readdir(temp)).toEqual([]);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
   it("prints help/version without a TTY", () => {
     const help = run("--help");
     expect(help.status).toBe(0);

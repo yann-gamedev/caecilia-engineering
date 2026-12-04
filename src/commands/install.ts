@@ -48,7 +48,6 @@ export async function installCommand(
   }
   const lock = await readLockfile(plan.cwd);
   let progress: ReturnType<typeof ui.progress> | undefined;
-  let writing = false;
   try {
     const result = await install(plan, registry, version, {
       signal,
@@ -87,11 +86,6 @@ export async function installCommand(
             path: relative(plan.cwd, action.destination).replaceAll("\\", "/"),
           }),
         ),
-      copy: async (source, destination) => {
-        writing = true;
-        const { cp } = await import("node:fs/promises");
-        await cp(source, destination, { recursive: true, dereference: false });
-      },
     });
     // Staging is already removed here (withDownloads finally).
     if (commit.signals === 1) {
@@ -119,10 +113,15 @@ export async function installCommand(
         reason: error instanceof Error ? error.message : String(error),
       }),
     );
-    if (!writing) {
+    if (!commit.projectMutated) {
       ui.warn(t(lang, "error.nothingWritten"));
       ui.warn(t(lang, "error.networkHint"));
-    } else ui.warn(t(lang, "error.partial"));
+    } else
+      ui.warn(
+        t(lang, "error.partialInstall", {
+          skills: `[${commit.written.join(", ")}]`,
+        }),
+      );
     return commit.signals ? 130 : 1;
   }
 }

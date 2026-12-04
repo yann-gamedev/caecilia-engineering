@@ -12,7 +12,8 @@ let copies = 0;
 fs.cp = async (source, destination, options) => {
   if (destination.startsWith(join(root, "project") + sep)) {
     copies++;
-    if (copies === 1 && mode !== "cleanup") process.emit("SIGINT");
+    if (copies === 1 && ["first", "second"].includes(mode))
+      process.emit("SIGINT");
     if (copies === 2 && mode === "second") {
       process.emit("SIGINT");
       process.emit("SIGINT"); // Further signals must not bypass cleanup.
@@ -21,6 +22,13 @@ fs.cp = async (source, destination, options) => {
   return cp(source, destination, options);
 };
 fs.rm = async (path, options) => {
+  if (
+    mode === "remove" &&
+    path === join(root, "project/.agents/skills/grill-me")
+  ) {
+    await rm(join(path, "SKILL.md"));
+    throw Object.assign(new Error("EPERM"), { code: "EPERM" });
+  }
   if (
     mode === "cleanup" &&
     copies > 0 &&
