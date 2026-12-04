@@ -44,7 +44,7 @@ Generic tools such as `npx skills add owner/repo` can install any repo, but they
 - Lockfile recording what was installed.
 - Post-install notes per pack.
 - Non-interactive mode via flags.
-- Works on Windows, macOS, Linux (Node.js ≥ 20).
+- Works on Windows, macOS, Linux (Node.js ≥ 22).
 
 ### Out of scope (v1)
 
@@ -84,13 +84,13 @@ Generic tools such as `npx skills add owner/repo` can install any repo, but they
 | FR-13 | After install, print per-pack notes and a short "what next" line. |
 | FR-14 | `list` prints all packs with description, and marks installed ones (from lockfile) with target and short ref. Supports `--lang` and `--json`. |
 | FR-15 | Flags: `--lang`, `--target`, `--packs`, `--superpowers`, `--yes`, `--force`, `--dry-run`, `--cwd`, `--help`, `--version`. Any missing value is prompted for unless `--yes` is set, in which case defaults apply. |
-| FR-16 | Ctrl+C at any prompt exits cleanly with code 130 and writes nothing. |
+| FR-16 | Before commit, Ctrl+C cancels with exit 130, no project writes, and staging cleanup. Commit starts before the first project mkdir/rm/cp. First SIGINT during commit is deferred: print a finishing message, complete copies and lockfile, clean staging, then exit 130. Second SIGINT stops before the next skill, allows the in-flight skill to finish, records fully written skills in the lockfile, cleans staging, then exits 130. Report a failed lockfile write without retry. No third-signal hard exit; further signals never bypass cleanup. |
 
 ## 8. Non-functional requirements
 
 | ID | Requirement |
 |---|---|
-| NFR-1 | Node.js ≥ 20. ESM. Runs on Windows (PowerShell, cmd, Git Bash), macOS, Linux. |
+| NFR-1 | Node.js ≥ 22. ESM. Runs on Windows (PowerShell, cmd, Git Bash), macOS, Linux. |
 | NFR-2 | No symlinks; plain file copies only (Windows symlinks need admin). |
 | NFR-3 | Published package size < 200 KB (no skill content bundled). |
 | NFR-4 | Honors `HTTPS_PROXY` / `HTTP_PROXY` and an optional `GITHUB_TOKEN`. |

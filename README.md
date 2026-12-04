@@ -12,7 +12,7 @@ Curated agent-skill packs for your project. Run an English / Bahasa Indonesia te
 
 ## Requirements and quick start
 
-Node.js **20 or newer**, npm, and access to GitHub. Targets Windows, macOS, and Linux; uses plain file copies, not symlinks.
+Node.js **22 or newer**, npm, and access to GitHub. Targets Windows, macOS, and Linux; uses plain file copies, not symlinks.
 
 ```sh
 npx caecilia-engineering
@@ -111,7 +111,9 @@ The lockfile is always:
 
 This includes Claude-only installations. It records repository, pinned ref, license, installation timestamp, targets, and skills actually written; skipped conflicts add no new skill records. Untouched packs are preserved. Reinstalling a pack replaces its metadata while merging old and new targets and skill names as unions. **v1 stores one union skill list per pack, not a per-target mapping**; `list` reports lockfile records, not an audit of files on disk.
 
-Ctrl+C cancels with exit code 130 and restores overwritten folders and prior lockfile state. A restoration failure is reported as a runtime failure instead. Other copy failures (such as disk full or permissions) can leave completed files in place; the lockfile records completed writes and the command exits 1. Check reported errors and project files before retrying.
+Before commit, Ctrl+C cancels with exit code 130 and writes nothing to the project. Commit begins immediately before the first project directory creation, removal, or copy. From that boundary, the first Ctrl+C is deferred: the installer finishes copies and the lockfile, cleans temporary files, then exits 130. A second Ctrl+C stops before the next skill; the current skill may finish. Fully written skills are recorded in the lockfile before cleanup and exit 130. A failed lockfile write is reported without retry. Further Ctrl+C presses never bypass cleanup; there is no hard-exit shortcut in v1.
+
+There are no backup or restore copies. After commit starts, errors can leave completed or partially changed destinations; the installer lists fully written skills and reports partial installation, never claims the project is untouched. Without a cancellation request, runtime failures exit 1; with a cancellation request, they are reported before exit 130. Check reported errors, project files, and the lockfile before retrying.
 
 ### Network and privacy
 
@@ -138,7 +140,7 @@ Each installed skill receives its upstream license files (including Caveman's `N
 
 ## Bahasa Indonesia
 
-`caecilia-engineering` memasang pack skill agent pilihan ke folder project, bukan secara global. Butuh Node.js 20 atau lebih baru dan koneksi ke GitHub.
+`caecilia-engineering` memasang pack skill agent pilihan ke folder project, bukan secara global. Butuh Node.js 22 atau lebih baru dan koneksi ke GitHub.
 
 ```sh
 npx caecilia-engineering --lang id

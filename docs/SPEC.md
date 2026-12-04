@@ -6,7 +6,7 @@ Technical specification. Read `PRD.md` for the why and `DESIGN.md` for screens a
 
 | Concern | Choice | Notes |
 |---|---|---|
-| Runtime | Node.js ≥ 20 | `"engines": { "node": ">=20" }` |
+| Runtime | Node.js ≥ 22 | `"engines": { "node": ">=22" }` |
 | Language | TypeScript (strict), ESM | compiled with `tsup` to `dist/` |
 | Prompts | `@clack/prompts` | single UI library, do not mix with inquirer/prompts |
 | Colors | `picocolors` | respects `NO_COLOR` |
@@ -27,7 +27,7 @@ Runtime dependencies are limited to: `@clack/prompts`, `picocolors`, `tar`, `und
   "type": "module",
   "bin": { "caecilia-engineering": "dist/cli.js" },
   "files": ["dist", "registry.json", "locales", "README.md", "LICENSE", "THIRD_PARTY_NOTICES.md"],
-  "engines": { "node": ">=20" },
+  "engines": { "node": ">=22" },
   "scripts": {
     "build": "tsup",
     "dev": "tsx src/cli.ts",
@@ -199,7 +199,17 @@ else:
 overwrite = rm -rf dest, then fs.cp(staged, dest)
 ```
 
-Write order: all skills for target 1, then target 2. Then write the lockfile once. Resolve all conflict prompts before writes. Keep temporary backups of overwritten destinations and original lockfile bytes so Ctrl+C restores prior state and removes newly created files/directories before exiting 130. If cancellation restoration fails, report the failure and exit 1. A non-cancellation failure while copying (disk full, permission) prints the error, leaves already-copied skills in place, still writes the lockfile for what was written, and exits 1.
+Resolve all conflict prompts before project writes. Write order: all skills for target 1, then target 2. Then write/merge the lockfile once for fully written skills. No backup or restore copies are made.
+
+The installer exposes commit state and completed destinations to the CLI. `projectMutated` starts false and becomes true immediately before the first project `mkdir`/`rm`/`cp`, not inside the copy callback. This is the commit boundary; parent creation for the lockfile is also a project mutation. Before crossing it, check for pending cancellation. A dry run or an all-skipped run with no writes never crosses it.
+
+- **Before commit:** SIGINT aborts prompts/download/staging, writes nothing to the project, removes staging in `finally`, prints `cancel`, and exits 130.
+- **First SIGINT after the boundary:** `cli.ts` prints `commit.finishing` once and defers cancellation. Do not abort an in-flight copy or skip later planned copies on this first signal. Complete copies and the lockfile, remove staging in `finally`, then print `commit.finishedAfterCancel` and exit 130. Retain commit state through final cleanup so a signal during cleanup is not silently reported as exit 0.
+- **Second SIGINT after the boundary:** Print `commit.forcedExit` with fully written destinations at that moment. Stop before the next skill; an in-flight skill operation may finish. Add that destination to the completed list only after its copy succeeds. Write/merge the lockfile once for all fully written skills, including the last completed in-flight copy; if lockfile writing has already begun, let it finish. If the write fails, include translated `error.lockfileWrite` in the cancellation report and do not retry. Remove staging in `finally`, then exit 130. Further SIGINTs do not hard-exit or bypass cleanup. There is no third-signal hard exit in v1.
+
+Track completed destinations relative to cwd, including target, so both-target copies are distinguishable in `{skills}`. Use `[]` for an empty completed list. Only successful full copies count; partially deleted or partially copied destinations may remain but are not listed as completed.
+
+A non-cancellation failure while copying (disk full, permission, or failed overwrite removal) stops further skills, leaves changes in place, still attempts the lockfile once for completed writes, and exits 1. Any error after `projectMutated` becomes true renders its typed error plus `error.partialInstall` with completed destinations; never print `error.nothingWritten`. Report both copy and lockfile errors if both occur. If SIGINT was requested, exit 130 after reporting any failure and cleanup; print `commit.finishedAfterCancel` only when the deferred installation completed successfully. Staging is always removed in `finally`, including cancellation and filesystem failures. SIGINT handling lives solely in `cli.ts`; output-only progress must not read stdin or terminate the process.
 
 `--dry-run`: run everything up to and including conflict detection, print what would be written/overwritten/skipped, write nothing, exit 0.
 
@@ -224,7 +234,7 @@ Options
 
 Defaults when `--yes` and value missing: lang = from locale (`id` if `Intl.DateTimeFormat().resolvedOptions().locale` or `LANG` starts with `id`, else `en`); target = `agents`; superpowers = `full`. `--packs` is **required** with `--yes` (no implicit "install everything").
 
-Validation errors (unknown pack/skill/preset, bad enum value) → message from string table + usage, exit 2.
+Validation errors (unknown pack/skill/preset, bad enum value) → message from string table + usage, exit 2. Pre-scan raw argv for valid `--lang id` / `--lang=id` (and English equivalents) before strict parsing so native parser errors also use the explicit language.
 
 Exit codes: `0` success (including dry run and all-skipped), `1` runtime failure (download, filesystem), `2` usage error / no TTY, `130` cancelled.
 
@@ -248,7 +258,19 @@ TTY detection: `process.stdin.isTTY && process.stdout.isTTY`.
 | `src/commands/install.ts` | orchestrates screens 1–7 | no |
 | `src/commands/list.ts` | list command | no |
 
-Rule: `core/*` never imports `ui/*`. Prompts are injected into `install.ts` as callbacks so core logic is testable without a TTY.
+Rule: `core/*` never imports `ui/*`. Prompts are injected into `install.ts` as callbacks so core logic is testable without a TTY. Core errors carry typed `{ code, vars }`, preserving raw causes separately; core never calls `t()`. Only the UI layer translates errors, exactly once. Application-authored failure prose must be locale copy, not an untranslated `{reason}`. Raw OS messages and HTTP codes may remain untranslated in `{reason}`.
+
+Required typed-error mappings:
+
+| Code | Locale key | Variables |
+|---|---|---|
+| `DOWNLOAD_NOT_FOUND` | `error.downloadNotFound` | `repo` |
+| `UPSTREAM_LAYOUT_CHANGED` | `error.upstreamLayoutChanged` | `repo`, `path` |
+| `LOCKFILE_READ` | `error.lockfileRead` | `path`, `reason` |
+| `LOCKFILE_WRITE` | `error.lockfileWrite` | `path`, `reason` |
+| `COPY_FAILED` | `error.copyFailed` | `path`, `reason` |
+
+Other known application failures also use typed codes and localized UI rendering. `error.partialInstall` is the post-mutation context, not a replacement for the underlying typed error. Never wrap an already rendered download error in another `error.download` message.
 
 ## 7. `list --json` output
 
@@ -279,6 +301,17 @@ Rule: `core/*` never imports `ui/*`. Prompts are injected into `install.ts` as c
 | `args.test.ts` | flag parsing, `--yes` without `--packs` → exit-2 error |
 | `install.integration.test.ts` | builds a tarball fixture in `tests/fixtures`, mocks fetch, installs into a temp cwd for both targets, checks files, license copies, attribution, lockfile, and conflict skip with `--yes` |
 | `download.test.ts` | rejects `..` and absolute entries; retry on 503 then success; no retry on 404 |
+
+Additional required regression checks:
+
+- First SIGINT during commit completes planned copies and lockfile, prints `commit.finishing` then `commit.finishedAfterCancel`, cleans staging, and exits 130.
+- Second SIGINT during commit prints `commit.forcedExit` with completed destinations, finishes the in-flight skill, stops before the next skill, records completed copies in the lockfile, cleans staging, and exits 130. A lockfile failure is reported without retry; further signals do not bypass cleanup.
+- SIGINT during download exits 130 with unchanged cwd and no staging directory left in the test's isolated temp root. Include a real-PTY check sending `\x03`; `node-pty` is allowed as a devDependency.
+- Failed overwrite removal after partial mutation prints `error.partialInstall`, never `error.nothingWritten`, even before the first copy callback.
+- Indonesian rendered download-not-found, lockfile-write, and copy failures contain no English application copy.
+- `--lang id --unknown` and `--lang=id --target` produce Indonesian parser errors.
+
+CI tests Node 22 and 24 on Ubuntu and Windows. Network registry validation remains conditional on `registry.json` changes.
 
 `scripts/validate-registry.ts` (network, not part of `npm test`): downloads each pinned tarball and asserts every skill path has `SKILL.md` and every license file exists. Runs in `prepublishOnly` and in CI on PRs that touch `registry.json`.
 

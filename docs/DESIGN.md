@@ -24,13 +24,20 @@ start
  ├─ [4] Superpowers preset  (only if superpowers selected; skip if --superpowers)
  │    └─ [4b] Custom skills (only if preset = custom)
  ├─ [5] Summary + confirm   (skip if --yes)
- ├─ download & stage (spinner per repo)
+ ├─ download & stage (output-only progress per repo)
  ├─ [6] Conflicts           (only if existing folders; per folder)
- ├─ copy to target(s), write lockfile
+ ├─ commit boundary: projectMutated = true before first project mkdir/rm/cp
+ ├─ copy to target(s), write lockfile (SIGINT deferred; second SIGINT stops before next skill)
  └─ [7] Done + notes        outro
 ```
 
-Ctrl+C anywhere → `cancel` message, exit 130, nothing written. During commit, cancellation restores overwritten folders and removes new files before returning. If restoration fails, report `error.rollback` and exit 1 rather than claim nothing was written.
+Cancellation has two phases:
+
+1. **Before commit:** Ctrl+C during prompts, download, staging, or conflict resolution prints `cancel`, removes staging in `finally`, and exits 130. Nothing is written to the project. Dry runs never cross the commit boundary.
+2. **During commit:** Commit begins immediately before the first `mkdir`/`rm`/`cp` inside the project's cwd, including parent creation for the lockfile. Set `projectMutated = true` at that boundary. The first SIGINT prints `commit.finishing` once and is deferred: finish copying and write the lockfile, remove staging in `finally`, then print `commit.finishedAfterCancel` and exit 130. Do not print the pre-commit `cancel` message.
+3. **Second SIGINT during commit:** Print `commit.forcedExit` with the skills fully written so far, stop before the next skill, and allow the in-flight skill operation to finish. Record any skill whose copy finishes successfully, including the in-flight skill. Write/merge the lockfile once for fully written skills; if the write is already in progress, let it finish. If lockfile writing fails, append the rendered `error.lockfileWrite` message to the cancellation report; do not retry. Remove staging in `finally`, then exit 130. No third-Ctrl+C hard exit in v1; further SIGINTs do not bypass finalization or cleanup.
+
+`{skills}` in cancellation and partial-install messages lists fully written destinations relative to cwd (for example `.agents/skills/design`), distinguishing both targets. Use `[]` when none completed. An incomplete or partially deleted destination is not counted as fully written; the partial-install warning still applies. On a commit error, render the typed error and `error.partialInstall`, never `error.nothingWritten`. An ordinary runtime failure exits 1; if SIGINT was requested, retain exit 130 and report the failure rather than claim installation finished. `commit.finishedAfterCancel` is printed only after successful deferred completion. Staging is always removed in `finally` on every path.
 
 `--help`, `--version`, and read-only `list` bypass installer prompts and the non-TTY guard. With `--yes`, omit summary/confirmation; dry runs still print every planned action. `\\n` in the string table denotes a newline; `\\|` denotes a literal pipe.
 
@@ -117,8 +124,8 @@ Notes (`!`) come from `registry.json` `notes`, shown in yellow.
 
 ### Download
 
-One spinner per repository: `Downloading obra/superpowers @ 22f0b46…` → `✔ obra/superpowers`.
-On failure after retries: spinner stops red with the reason, then the error screen.
+One output-only progress line per repository using `download.start`, followed by `download.done` on success. Progress never reads stdin, changes raw mode, or calls `process.exit`. SIGINT handling belongs solely to `cli.ts`; pre-commit cancellation aborts the download and waits for staging cleanup.
+On failure after retries, render the typed download error once, then the error screen. Never nest one "Download failed" message inside another.
 
 ### [6] Conflict (per existing folder)
 
@@ -144,14 +151,22 @@ If the folder was installed earlier by this tool (found in lockfile, same pack),
 └  Done. Ask your agent: "list the skills you can use".
 ```
 
+### Commit cancellation
+
+After the first SIGINT during commit, show `commit.finishing` while work continues. After successful copy, lockfile write, and cleanup, show `commit.finishedAfterCancel` instead of the normal success outro; exit 130.
+
+After the second SIGINT, show `commit.forcedExit` immediately with the completed destinations at that moment. Finish any in-flight skill, stop before the next one, write the lockfile for completed copies, and clean up before exiting 130. If lockfile writing fails, include `error.lockfileWrite` in the cancellation report without retrying. Any post-boundary failure also shows `error.partialInstall` with the final completed list. No cancellation message promises unchanged project state after the boundary.
+
 ### Error
 
 ```
-■  Download failed: juliusbrussee/caveman (network timeout after 3 attempts)
+■  Download failed: juliusbrussee/caveman (HTTP 503)
 │  Nothing was written to your project.
 │  Check your connection or set HTTPS_PROXY, then run the command again.
 └
 ```
+
+Before commit, failures may show `error.nothingWritten`. After `projectMutated` becomes true, show `error.partialInstall` instead, even if no skill finished or deletion failed before copying. List only fully written destinations; incomplete folders may remain. Application-owned errors are translated from typed `{ code, vars }` at the UI boundary. Raw OS messages and HTTP codes may appear untranslated in `{reason}`; application-authored prose must not.
 
 ### `list`
 
@@ -247,7 +262,15 @@ Keys are flat, dot-separated. Both files must contain exactly the same keys (enf
 | `warning.links` | Skipped symbolic or hard links in {pack}. | Tautan simbolis atau hard link di {pack} dilewati. |
 | `error.runtime` | Operation failed: {reason} | Proses gagal: {reason} |
 | `error.partial` | Installation failed. Completed files may remain; check the lockfile. | Pemasangan gagal. File yang sudah disalin mungkin masih ada; periksa lockfile. |
-| `error.rollback` | Cancellation restore failed. Check project files before retrying: {reason} | Pemulihan setelah pembatalan gagal. Periksa file project sebelum mencoba lagi: {reason} |
+| `commit.finishing` | Cancellation requested. Finishing installation and writing the lockfile; press Ctrl+C again to stop after the current skill. | Pembatalan diminta. Menuntaskan pemasangan dan penulisan lockfile; tekan Ctrl+C lagi untuk berhenti setelah skill saat ini. |
+| `commit.finishedAfterCancel` | Installation and lockfile completed after cancellation was requested. Exiting with code 130. | Pemasangan dan lockfile selesai setelah pembatalan diminta. Keluar dengan kode 130. |
+| `commit.forcedExit` | Stopping after the current skill. Fully written so far: {skills}. Recording completed skills in the lockfile and cleaning temporary files before exit 130. | Berhenti setelah skill saat ini. Sudah tersalin lengkap sejauh ini: {skills}. Mencatat skill yang selesai ke lockfile dan membersihkan file sementara sebelum keluar dengan kode 130. |
+| `error.partialInstall` | Installation may be incomplete. Fully written skills: {skills}. Other destinations may be partially changed; check project files and the lockfile before retrying. | Pemasangan mungkin belum lengkap. Skill yang sudah tersalin lengkap: {skills}. Lokasi lain mungkin berubah sebagian; periksa file project dan lockfile sebelum mencoba lagi. |
+| `error.downloadNotFound` | Repository or pinned commit not found: {repo}. | Repositori atau commit yang ditetapkan tidak ditemukan: {repo}. |
+| `error.upstreamLayoutChanged` | Upstream layout changed in {repo}: {path}. | Struktur upstream berubah di {repo}: {path}. |
+| `error.lockfileRead` | Could not read lockfile {path}: {reason} | Tidak bisa membaca lockfile {path}: {reason} |
+| `error.lockfileWrite` | Could not write lockfile {path}: {reason} | Tidak bisa menulis lockfile {path}: {reason} |
+| `error.copyFailed` | Could not install skill at {path}: {reason} | Tidak bisa memasang skill di {path}: {reason} |
 | `help.text` | Usage: caecilia-engineering [install] [options]\n       caecilia-engineering list [--lang en\|id] [--json] [--cwd <dir>]\n\nOptions\n  --lang <en\|id>            Interface language\n  --target <agents\|claude\|both>\n  --packs <ids>             Comma-separated pack ids, or "all"\n  --superpowers <value>     Preset id (full\|core\|quality) or comma-separated skill names\n  -y, --yes                 Accept defaults and skip confirmations\n  --force                   Overwrite existing skill folders without asking\n  --dry-run                 Show what would happen, write nothing\n  --cwd <dir>               Project directory (default: current directory)\n  --json                    Machine-readable list output\n  -h, --help\n  -v, --version | Usage: caecilia-engineering [install] [options]\n       caecilia-engineering list [--lang en\|id] [--json] [--cwd <dir>]\n\nOptions\n  --lang <en\|id>            Interface language\n  --target <agents\|claude\|both>\n  --packs <ids>             Comma-separated pack ids, or "all"\n  --superpowers <value>     Preset id (full\|core\|quality) or comma-separated skill names\n  -y, --yes                 Accept defaults and skip confirmations\n  --force                   Overwrite existing skill folders without asking\n  --dry-run                 Show what would happen, write nothing\n  --cwd <dir>               Project directory (default: current directory)\n  --json                    Machine-readable list output\n  -h, --help\n  -v, --version |
 | `version.text` | {version} | {version} |
 | `registry.validated` | Validated {packs} packs, {skills} skill paths and {licenses} license files at pinned commits. | {packs} pack, {skills} lokasi skill, dan {licenses} file lisensi sudah diperiksa pada commit yang ditetapkan. |
