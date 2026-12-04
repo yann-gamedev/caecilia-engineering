@@ -179,6 +179,53 @@ describe("downloads", () => {
     ).rejects.toThrow("upstream layout changed: skills/test");
   });
 
+  it("uses a 60s timeout and retries timed-out attempts", async () => {
+    const timeout = vi
+      .spyOn(AbortSignal, "timeout")
+      .mockImplementation(() => AbortSignal.abort());
+    const fetch = vi
+      .fn<typeof globalThis.fetch>()
+      .mockImplementation(async () => good());
+    const sleep = vi.fn().mockResolvedValue(undefined);
+    try {
+      await expect(
+        withDownloads(plan, "1", async () => {}, { fetch, sleep, env: {} }),
+      ).rejects.toThrow("network stream failed");
+      expect(timeout.mock.calls).toEqual([[60_000], [60_000], [60_000]]);
+    } finally {
+      timeout.mockRestore();
+    }
+  });
+
+  it("retries interrupted response streams with clean staging", async () => {
+    const fetch = vi
+      .fn<typeof globalThis.fetch>()
+      .mockResolvedValueOnce(
+        new Response(
+          new ReadableStream({
+            start(controller) {
+              controller.error(new TypeError("connection reset"));
+            },
+          }),
+        ),
+      )
+      .mockImplementationOnce(async () => good());
+    await withDownloads(
+      plan,
+      "1",
+      async ({ repos }) => {
+        expect(
+          await readFile(
+            join(repos.get(pack)!, "skills/test/SKILL.md"),
+            "utf8",
+          ),
+        ).toBe("original");
+      },
+      { fetch, env: {}, sleep: vi.fn().mockResolvedValue(undefined) },
+    );
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
   it("cleans staging when consumer fails", async () => {
     let root = "";
     await expect(
