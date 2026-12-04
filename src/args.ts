@@ -19,12 +19,29 @@ export interface CliOptions {
   json: boolean;
 }
 
+export function argumentLang(args: string[], fallback: Lang): Lang {
+  let lang = fallback;
+  for (let index = 0; index < args.length; index++) {
+    const arg = args[index]!;
+    if (arg === "--") break;
+    const value =
+      arg === "--lang"
+        ? args[++index]
+        : arg.startsWith("--lang=")
+          ? arg.slice(7)
+          : undefined;
+    if (value === "en" || value === "id") lang = value;
+  }
+  return lang;
+}
+
 export function parseArgs(
   args: string[],
   registry: Registry,
   defaultLang: Lang = detectLocale(),
   cwd = process.cwd(),
 ): CliOptions {
+  defaultLang = argumentLang(args, defaultLang);
   let parsed;
   try {
     parsed = nodeParseArgs({

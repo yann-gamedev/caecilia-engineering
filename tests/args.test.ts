@@ -1,6 +1,6 @@
 import { resolve } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
-import { parseArgs } from "../src/args.js";
+import { argumentLang, parseArgs } from "../src/args.js";
 import { loadRegistry } from "../src/core/registry.js";
 import { UsageError } from "../src/errors.js";
 import type { Registry } from "../src/types.js";
@@ -182,6 +182,23 @@ describe("CLI arguments", () => {
     expect(() => parse(["--lang", "id", "--superpowers", "missing"])).toThrow(
       "Skill atau preset Superpowers tidak dikenal: missing",
     );
+  });
+
+  it.each([
+    ["--lang", "id", "--unknown"],
+    ["--lang=id", "--target"],
+    ["--unknown", "--lang=id"],
+  ])(
+    "pre-scans explicit language before native parser rejects %j",
+    (...args) => {
+      expect(() => parse(args)).toThrow("Argumen tidak valid");
+    },
+  );
+
+  it("language pre-scan honors -- and last valid value", () => {
+    expect(argumentLang(["--lang=id", "--lang", "en"], "id")).toBe("en");
+    expect(argumentLang(["--", "--lang=id"], "en")).toBe("en");
+    expect(argumentLang(["--lang=invalid"], "id")).toBe("id");
   });
 
   it("preserves native parseArgs failure as cause", () => {

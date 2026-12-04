@@ -234,7 +234,7 @@ Options
 
 Defaults when `--yes` and value missing: lang = from locale (`id` if `Intl.DateTimeFormat().resolvedOptions().locale` or `LANG` starts with `id`, else `en`); target = `agents`; superpowers = `full`. `--packs` is **required** with `--yes` (no implicit "install everything").
 
-Validation errors (unknown pack/skill/preset, bad enum value) → message from string table + usage, exit 2. Pre-scan raw argv for valid `--lang id` / `--lang=id` (and English equivalents) before strict parsing so native parser errors also use the explicit language.
+Validation errors (unknown pack/skill/preset, bad enum value) → message from string table + usage, exit 2. Pre-scan raw argv for valid `--lang id` / `--lang=id` (and English equivalents) before strict parsing so native parser errors also use the explicit language. Stop the pre-scan at `--`; the last valid explicit language wins.
 
 Exit codes: `0` success (including dry run and all-skipped), `1` runtime failure (download, filesystem), `2` usage error / no TTY, `130` cancelled.
 

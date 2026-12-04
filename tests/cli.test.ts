@@ -322,6 +322,15 @@ describe("built CLI", () => {
     expect(result.status).toBe(2);
     expect(result.stderr).toContain("No interactive terminal detected.");
   });
+  it.each([
+    ["--lang", "id", "--unknown"],
+    ["--lang=id", "--target"],
+  ])("prints Indonesian parser error for %j", (...args) => {
+    const result = run(...args);
+    expect(result.status).toBe(2);
+    expect(result.stderr).toContain("Argumen tidak valid");
+    expect(result.stderr).not.toContain("Invalid arguments");
+  });
   it("prints usage errors with exit 2", () => {
     const result = run("--yes");
     expect(result.status).toBe(2);

@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { parseArgs } from "./args.js";
+import { argumentLang, parseArgs } from "./args.js";
 import { installCommand } from "./commands/install.js";
 import { listCommand } from "./commands/list.js";
 import { loadRegistry } from "./core/registry.js";
@@ -11,7 +11,8 @@ import * as ui from "./ui/prompts.js";
 const { version } = JSON.parse(
   readFileSync(new URL("../package.json", import.meta.url), "utf8"),
 ) as { version: string };
-let lang = detectLocale();
+const argv = process.argv.slice(2);
+let lang = argumentLang(argv, detectLocale());
 const controller = new AbortController();
 const commit = { projectMutated: false, written: [] as string[], signals: 0 };
 // Sole SIGINT owner: abort before the commit boundary, defer after it.
@@ -29,7 +30,7 @@ const cancel = () => {
 process.on("SIGINT", cancel);
 try {
   const registry = await loadRegistry();
-  const options = parseArgs(process.argv.slice(2), registry, lang);
+  const options = parseArgs(argv, registry, lang);
   lang = options.lang ?? lang;
   if (options.help) console.log(t(lang, "help.text"));
   else if (options.version) console.log(t(lang, "version.text", { version }));
