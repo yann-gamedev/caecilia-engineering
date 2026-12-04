@@ -76,5 +76,6 @@
   "error.partial": "Installation failed. Completed files may remain; check the lockfile.",
   "error.rollback": "Cancellation restore failed. Check project files before retrying: {reason}",
   "help.text": "Usage: caecilia-engineering [install] [options]\n       caecilia-engineering list [--lang en|id] [--json] [--cwd <dir>]\n\nOptions\n  --lang <en|id>            Interface language\n  --target <agents|claude|both>\n  --packs <ids>             Comma-separated pack ids, or \"all\"\n  --superpowers <value>     Preset id (full|core|quality) or comma-separated skill names\n  -y, --yes                 Accept defaults and skip confirmations\n  --force                   Overwrite existing skill folders without asking\n  --dry-run                 Show what would happen, write nothing\n  --cwd <dir>               Project directory (default: current directory)\n  --json                    Machine-readable list output\n  -h, --help\n  -v, --version",
-  "version.text": "{version}"
+  "version.text": "{version}",
+  "registry.validated": "Validated {packs} packs, {skills} skill paths and {licenses} license files at pinned commits."
 }
