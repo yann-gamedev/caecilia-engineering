@@ -209,6 +209,10 @@ Keys are flat, dot-separated. Both files must contain exactly the same keys (enf
 | `error.noTty` | No interactive terminal detected. Pass --yes with --packs to run non-interactively. | Terminal interaktif tidak terdeteksi. Tambahkan --yes dan --packs untuk mode non-interaktif. |
 | `error.unknownPack` | Unknown pack: {id}. Available: {list} | Pack tidak dikenal: {id}. Tersedia: {list} |
 | `error.unknownSkill` | Unknown Superpowers skill or preset: {id} | Skill atau preset Superpowers tidak dikenal: {id} |
+| `error.invalidArgs` | Invalid arguments. Check --help for usage. | Argumen tidak valid. Lihat cara pakainya lewat --help. |
+| `error.invalidOption` | Invalid value for {option}: {value} | Nilai {option} tidak valid: {value} |
+| `error.invalidCommand` | Unknown command: {command} | Perintah tidak dikenal: {command} |
+| `error.packsRequired` | --packs is required with --yes. | Kalau memakai --yes, tentukan --packs juga. |
 | `list.title` | caecilia-engineering — packs | caecilia-engineering — daftar pack |
 | `list.installed` | installed | terpasang |
 | `list.notInstalled` | — | — |
