@@ -30,7 +30,9 @@ start
  └─ [7] Done + notes        outro
 ```
 
-Ctrl+C anywhere → `cancel` message, exit 130, nothing written.
+Ctrl+C anywhere → `cancel` message, exit 130, nothing written. During commit, cancellation restores overwritten folders and removes new files before returning. If restoration fails, report `error.rollback` and exit 1 rather than claim nothing was written.
+
+`--help`, `--version`, and read-only `list` bypass installer prompts and the non-TTY guard. With `--yes`, omit summary/confirmation; dry runs still print every planned action. `\\n` in the string table denotes a newline; `\\|` denotes a literal pipe.
 
 ## 3. Screens
 
@@ -231,5 +233,22 @@ Keys are flat, dot-separated. Both files must contain exactly the same keys (enf
 | `sp.skill.receiving-code-review` | Assess feedback before making changes | Telaah masukan sebelum mengubah kode |
 | `sp.skill.writing-skills` | Write and test reusable skills | Tulis dan uji skill yang bisa dipakai ulang |
 | `sp.skill.diagnosing-superpowers` | Diagnose Superpowers workflow problems | Telusuri masalah alur kerja Superpowers |
+
+| `lang.en` | English | English |
+| `lang.id` | Bahasa Indonesia | Bahasa Indonesia |
+| `intro.title` | caecilia-engineering v{version} | caecilia-engineering v{version} |
+| `confirm.yes` | Yes | Ya |
+| `confirm.no` | No | Tidak |
+| `sp.required` | Pick at least one skill. | Pilih minimal satu skill. |
+| `dryRun.write` | Would write {path} | Akan menulis {path} |
+| `dryRun.overwrite` | Would overwrite {path} | Akan menimpa {path} |
+| `dryRun.skip` | Would skip {path} | Akan melewati {path} |
+| `list.count` | {installed}/{total} skills | {installed}/{total} skill |
+| `warning.links` | Skipped symbolic or hard links in {pack}. | Tautan simbolis atau hard link di {pack} dilewati. |
+| `error.runtime` | Operation failed: {reason} | Proses gagal: {reason} |
+| `error.partial` | Installation failed. Completed files may remain; check the lockfile. | Pemasangan gagal. File yang sudah disalin mungkin masih ada; periksa lockfile. |
+| `error.rollback` | Cancellation restore failed. Check project files before retrying: {reason} | Pemulihan setelah pembatalan gagal. Periksa file project sebelum mencoba lagi: {reason} |
+| `help.text` | Usage: caecilia-engineering [install] [options]\n       caecilia-engineering list [--lang en\|id] [--json] [--cwd <dir>]\n\nOptions\n  --lang <en\|id>            Interface language\n  --target <agents\|claude\|both>\n  --packs <ids>             Comma-separated pack ids, or "all"\n  --superpowers <value>     Preset id (full\|core\|quality) or comma-separated skill names\n  -y, --yes                 Accept defaults and skip confirmations\n  --force                   Overwrite existing skill folders without asking\n  --dry-run                 Show what would happen, write nothing\n  --cwd <dir>               Project directory (default: current directory)\n  --json                    Machine-readable list output\n  -h, --help\n  -v, --version | Usage: caecilia-engineering [install] [options]\n       caecilia-engineering list [--lang en\|id] [--json] [--cwd <dir>]\n\nOptions\n  --lang <en\|id>            Interface language\n  --target <agents\|claude\|both>\n  --packs <ids>             Comma-separated pack ids, or "all"\n  --superpowers <value>     Preset id (full\|core\|quality) or comma-separated skill names\n  -y, --yes                 Accept defaults and skip confirmations\n  --force                   Overwrite existing skill folders without asking\n  --dry-run                 Show what would happen, write nothing\n  --cwd <dir>               Project directory (default: current directory)\n  --json                    Machine-readable list output\n  -h, --help\n  -v, --version |
+| `version.text` | {version} | {version} |
 
 `--help` text is English-only in v1 (flags are English anyway).

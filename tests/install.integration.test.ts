@@ -258,6 +258,41 @@ describe("install integration", () => {
     expect(await snapshot(cwd)).toEqual(before);
   });
 
+  it("Ctrl+C during copying restores original bytes and lockfile", async () => {
+    await install(plan, registry, "1", options());
+    await writeFile(join(cwd, ".agents/skills/first/SKILL.md"), "user version");
+    const before = await snapshot(cwd);
+    const controller = new AbortController();
+    const copy = async (source: string, destination: string) => {
+      await cp(source, destination, { recursive: true });
+      controller.abort(new CancelError());
+    };
+    await expect(
+      install({ ...plan, force: true }, registry, "2", {
+        ...options(),
+        signal: controller.signal,
+        copy,
+      }),
+    ).rejects.toBeInstanceOf(CancelError);
+    expect(await snapshot(cwd)).toEqual(before);
+  });
+
+  it("Ctrl+C during fresh copying removes all created files/directories", async () => {
+    const controller = new AbortController();
+    const copy = async (source: string, destination: string) => {
+      await cp(source, destination, { recursive: true });
+      controller.abort(new CancelError());
+    };
+    await expect(
+      install(plan, registry, "1", {
+        ...options(),
+        signal: controller.signal,
+        copy,
+      }),
+    ).rejects.toBeInstanceOf(CancelError);
+    expect(await snapshot(cwd)).toEqual({});
+  });
+
   it("copy failure preserves completed skills and records only completed writes", async () => {
     const copy = vi
       .fn()

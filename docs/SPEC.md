@@ -199,7 +199,7 @@ else:
 overwrite = rm -rf dest, then fs.cp(staged, dest)
 ```
 
-Write order: all skills for target 1, then target 2. Then write the lockfile once. A failure while copying (disk full, permission) prints the error, leaves already-copied skills in place, still writes the lockfile for what was written, and exits 1.
+Write order: all skills for target 1, then target 2. Then write the lockfile once. Resolve all conflict prompts before writes. Keep temporary backups of overwritten destinations and original lockfile bytes so Ctrl+C restores prior state and removes newly created files/directories before exiting 130. If cancellation restoration fails, report the failure and exit 1. A non-cancellation failure while copying (disk full, permission) prints the error, leaves already-copied skills in place, still writes the lockfile for what was written, and exits 1.
 
 `--dry-run`: run everything up to and including conflict detection, print what would be written/overwritten/skipped, write nothing, exit 0.
 

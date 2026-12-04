@@ -60,5 +60,21 @@
   "sp.skill.requesting-code-review": "Request a focused code review",
   "sp.skill.receiving-code-review": "Assess feedback before making changes",
   "sp.skill.writing-skills": "Write and test reusable skills",
-  "sp.skill.diagnosing-superpowers": "Diagnose Superpowers workflow problems"
+  "sp.skill.diagnosing-superpowers": "Diagnose Superpowers workflow problems",
+  "lang.en": "English",
+  "lang.id": "Bahasa Indonesia",
+  "intro.title": "caecilia-engineering v{version}",
+  "confirm.yes": "Yes",
+  "confirm.no": "No",
+  "sp.required": "Pick at least one skill.",
+  "dryRun.write": "Would write {path}",
+  "dryRun.overwrite": "Would overwrite {path}",
+  "dryRun.skip": "Would skip {path}",
+  "list.count": "{installed}/{total} skills",
+  "warning.links": "Skipped symbolic or hard links in {pack}.",
+  "error.runtime": "Operation failed: {reason}",
+  "error.partial": "Installation failed. Completed files may remain; check the lockfile.",
+  "error.rollback": "Cancellation restore failed. Check project files before retrying: {reason}",
+  "help.text": "Usage: caecilia-engineering [install] [options]\n       caecilia-engineering list [--lang en|id] [--json] [--cwd <dir>]\n\nOptions\n  --lang <en|id>            Interface language\n  --target <agents|claude|both>\n  --packs <ids>             Comma-separated pack ids, or \"all\"\n  --superpowers <value>     Preset id (full|core|quality) or comma-separated skill names\n  -y, --yes                 Accept defaults and skip confirmations\n  --force                   Overwrite existing skill folders without asking\n  --dry-run                 Show what would happen, write nothing\n  --cwd <dir>               Project directory (default: current directory)\n  --json                    Machine-readable list output\n  -h, --help\n  -v, --version",
+  "version.text": "{version}"
 }

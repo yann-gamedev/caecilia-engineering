@@ -1,2 +1,57 @@
-// ponytail: scaffold entry only; command routing arrives in workflow step 8.
-export {};
+import { readFileSync } from "node:fs";
+import { parseArgs } from "./args.js";
+import { installCommand } from "./commands/install.js";
+import { listCommand } from "./commands/list.js";
+import { loadRegistry } from "./core/registry.js";
+import { CancelError, UsageError } from "./errors.js";
+import { detectLocale, t } from "./i18n.js";
+import * as ui from "./ui/prompts.js";
+
+const { version } = JSON.parse(
+  readFileSync(new URL("../package.json", import.meta.url), "utf8"),
+) as { version: string };
+let lang = detectLocale();
+const controller = new AbortController();
+const cancel = () => controller.abort(new CancelError());
+process.on("SIGINT", cancel);
+try {
+  const registry = await loadRegistry();
+  const options = parseArgs(process.argv.slice(2), registry, lang);
+  lang = options.lang ?? lang;
+  if (options.help) console.log(t(lang, "help.text"));
+  else if (options.version) console.log(t(lang, "version.text", { version }));
+  // Read-only commands remain pipeable; installation alone requires --yes without a TTY.
+  else if (options.command === "list")
+    console.log(await listCommand(options, registry));
+  else if (!(process.stdin.isTTY && process.stdout.isTTY) && !options.yes) {
+    console.error(t(lang, "error.noTty"));
+    process.exitCode = 2;
+  } else
+    process.exitCode = await installCommand(
+      options,
+      registry,
+      version,
+      controller.signal,
+      (selected) => {
+        lang = selected;
+      },
+    );
+} catch (error) {
+  if (error instanceof CancelError) {
+    ui.cancel(t(lang, "cancel"));
+    process.exitCode = 130;
+  } else if (error instanceof UsageError) {
+    console.error(error.message);
+    console.error(t(lang, "help.text"));
+    process.exitCode = error.exitCode;
+  } else {
+    console.error(
+      t(lang, "error.runtime", {
+        reason: error instanceof Error ? error.message : String(error),
+      }),
+    );
+    process.exitCode = 1;
+  }
+} finally {
+  process.off("SIGINT", cancel);
+}

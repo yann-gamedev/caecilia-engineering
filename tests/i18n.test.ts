@@ -31,10 +31,12 @@ describe("i18n", () => {
       "utf8",
     ).split("## 4. String table")[1]!;
     const rows = [...design.matchAll(/^\| `([^`]+)` \| (.*?) \| (.*?) \|$/gm)];
+    const decode = (text: string) =>
+      text.replaceAll("\\|", "|").replaceAll("\\n", "\n");
     expect(rows).toHaveLength(Object.keys(en).length);
     for (const [, key, english, indonesian] of rows) {
-      expect(en[key!], key).toBe(english);
-      expect(id[key!], key).toBe(indonesian);
+      expect(en[key!], key).toBe(decode(english!));
+      expect(id[key!], key).toBe(decode(indonesian!));
     }
   });
 

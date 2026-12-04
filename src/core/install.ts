@@ -1,6 +1,14 @@
-import { cp, lstat, mkdir, rm } from "node:fs/promises";
-import { dirname, isAbsolute } from "node:path";
-import { RuntimeError } from "../errors.js";
+import {
+  cp,
+  lstat,
+  mkdir,
+  readFile,
+  rm,
+  rmdir,
+  writeFile,
+} from "node:fs/promises";
+import { dirname, isAbsolute, join } from "node:path";
+import { CancelError, RuntimeError } from "../errors.js";
 import type {
   InstallPlan,
   LockedPack,
@@ -45,6 +53,7 @@ export async function install(
     plan,
     version,
     async (downloads) => {
+      options.signal?.throwIfAborted();
       const assembled = await assemble(plan, downloads);
       const actions: InstallAction[] = [];
       let all: "skip" | "overwrite" | undefined;
@@ -101,17 +110,83 @@ export async function install(
             options.onSkipped?.(resolved);
         }
       }
+      options.signal?.throwIfAborted();
       if (plan.dryRun) return { actions, lockfile: old };
 
+      // Cancellation only: back up overwritten folders and lockfile before mutation.
+      const backups = new Map<string, string>();
+      const changed: string[] = [];
+      const createdDirs: string[] = [];
+      const lockPath = await safePath(
+        plan.cwd,
+        ".agents/caecilia-engineering.lock.json",
+      );
+      const lockBytes = await readFile(lockPath).catch((error: unknown) => {
+        if (!isMissing(error)) throw error;
+        return undefined;
+      });
+      for (const action of actions) {
+        if (action.action === "skip") continue;
+        let dir = dirname(action.destination);
+        while (dir !== plan.cwd) {
+          if (
+            !(await lstat(dir).catch(() => undefined)) &&
+            !createdDirs.includes(dir)
+          )
+            createdDirs.push(dir);
+          dir = dirname(dir);
+        }
+        if (action.action === "overwrite") {
+          const backup = join(downloads.root, `backup-${backups.size}`);
+          await cp(action.destination, backup, {
+            recursive: true,
+            dereference: false,
+          });
+          backups.set(action.destination, backup);
+        }
+      }
+      const agents = join(plan.cwd, ".agents");
+      if (
+        !(await lstat(agents).catch(() => undefined)) &&
+        !createdDirs.includes(agents)
+      )
+        createdDirs.push(agents);
+      options.signal?.throwIfAborted();
+      const restore = async () => {
+        for (const path of changed.reverse()) {
+          await rm(path, { recursive: true, force: true });
+          const backup = backups.get(path);
+          if (backup)
+            await cp(backup, path, { recursive: true, dereference: false });
+        }
+        if (lockBytes) await writeFile(lockPath, lockBytes);
+        else await rm(lockPath, { force: true });
+        for (const dir of createdDirs.sort((a, b) => b.length - a.length)) {
+          await rmdir(dir).catch((error: unknown) => {
+            if (!isMissing(error)) throw error;
+          });
+        }
+      };
+      const cancelIfNeeded = async () => {
+        if (!options.signal?.aborted) return;
+        try {
+          await restore();
+        } catch (cause) {
+          throw new RuntimeError("Cancellation restore failed", { cause });
+        }
+        throw new CancelError();
+      };
       const updates: Record<string, LockedPack> = {};
       let failure: unknown;
       try {
         for (const action of actions) {
+          options.signal?.throwIfAborted();
           if (action.action === "skip") continue;
           const destination = await safePath(
             plan.cwd,
             `${action.target}/${action.skill.name}`,
           );
+          changed.push(destination);
           await mkdir(dirname(destination), { recursive: true });
           if (action.action === "overwrite")
             await rm(destination, { recursive: true, force: true });
@@ -143,6 +218,7 @@ export async function install(
       } catch (cause) {
         failure = cause;
       }
+      await cancelIfNeeded();
       const lockfile = Object.keys(updates).length
         ? mergeLockfile(old, updates, registry, version)
         : old;
@@ -155,6 +231,7 @@ export async function install(
           });
         }
       }
+      await cancelIfNeeded();
       if (failure)
         throw new RuntimeError("Installation copy failed", { cause: failure });
       return { actions, lockfile };

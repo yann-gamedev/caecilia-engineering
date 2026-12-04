@@ -11,6 +11,10 @@ import type { InstallPlan, Pack, PlanItem } from "../types.js";
 import { relativePath } from "./paths.js";
 
 export interface DownloadOptions {
+  signal?: AbortSignal;
+  onDownloadStart?: (pack: Pack) => void;
+  onDownloadDone?: (pack: Pack) => void;
+  onDownloadError?: (pack: Pack, error: unknown) => void;
   fetch?: typeof globalThis.fetch;
   env?: NodeJS.ProcessEnv;
   sleep?: (ms: number) => Promise<unknown>;
@@ -50,7 +54,15 @@ export async function withDownloads<T>(
     const repos = new Map<Pack, string>();
     for (const group of groups.values()) {
       const directory = join(root, `repo-${repos.size}`);
-      await download(group, directory, version, env, proxy, options);
+      options.signal?.throwIfAborted();
+      options.onDownloadStart?.(group[0]!.pack);
+      try {
+        await download(group, directory, version, env, proxy, options);
+        options.onDownloadDone?.(group[0]!.pack);
+      } catch (error) {
+        options.onDownloadError?.(group[0]!.pack, error);
+        throw error;
+      }
       for (const { pack } of group) repos.set(pack, directory);
     }
     return await run({ root, repos });
@@ -85,7 +97,11 @@ async function download(
     await rm(directory, { recursive: true, force: true });
     await mkdir(directory);
     try {
-      const signal = AbortSignal.timeout(60_000);
+      options.signal?.throwIfAborted();
+      const timeout = AbortSignal.timeout(60_000);
+      const signal = options.signal
+        ? AbortSignal.any([timeout, options.signal])
+        : timeout;
       const init = {
         signal,
         headers: {
@@ -186,12 +202,15 @@ async function download(
       }
       return;
     } catch (cause) {
+      options.signal?.throwIfAborted();
       if (!(cause instanceof RetryError) || attempt === 2)
         throw new RuntimeError(
           `Download failed: ${pack.repo} (${cause instanceof Error ? cause.message : String(cause)})`,
           { cause },
         );
-      await (options.sleep ?? sleep)(attempt === 0 ? 1000 : 3000);
+      const delay = attempt === 0 ? 1000 : 3000;
+      if (options.sleep) await options.sleep(delay);
+      else await sleep(delay, undefined, { signal: options.signal });
     }
   }
 }

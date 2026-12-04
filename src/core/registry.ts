@@ -1,4 +1,5 @@
 import { readFile } from "node:fs/promises";
+import { existsSync } from "node:fs";
 import { RuntimeError, UsageError } from "../errors.js";
 import type { Pack, Registry } from "../types.js";
 
@@ -108,7 +109,9 @@ export function assertValid(value: unknown): asserts value is Registry {
 }
 
 export async function loadRegistry(
-  path: string | URL = new URL("../../registry.json", import.meta.url),
+  path: string | URL = existsSync(new URL("../registry.json", import.meta.url))
+    ? new URL("../registry.json", import.meta.url)
+    : new URL("../../registry.json", import.meta.url),
 ): Promise<Registry> {
   try {
     const value: unknown = JSON.parse(await readFile(path, "utf8"));
