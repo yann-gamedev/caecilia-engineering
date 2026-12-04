@@ -212,6 +212,20 @@ Keys are flat, dot-separated. Both files must contain exactly the same keys (enf
 | `list.title` | caecilia-engineering — packs | caecilia-engineering — daftar pack |
 | `list.installed` | installed | terpasang |
 | `list.notInstalled` | — | — |
-| `sp.skill.*` | one short hint per Superpowers skill (15 keys) | idem, Bahasa Indonesia |
+| `sp.skill.using-superpowers` | Find and use the right skill | Temukan dan pakai skill yang sesuai |
+| `sp.skill.brainstorming` | Turn ideas into a clear design | Matangkan ide jadi desain yang jelas |
+| `sp.skill.writing-plans` | Break work into actionable steps | Pecah pekerjaan jadi langkah yang bisa dikerjakan |
+| `sp.skill.executing-plans` | Carry out a plan with checkpoints | Jalankan rencana dengan pemeriksaan berkala |
+| `sp.skill.subagent-driven-development` | Delegate tasks and review results | Bagi tugas ke subagent dan tinjau hasilnya |
+| `sp.skill.dispatching-parallel-agents` | Run independent tasks in parallel | Kerjakan tugas terpisah secara paralel |
+| `sp.skill.using-git-worktrees` | Isolate work in Git worktrees | Pisahkan pekerjaan dengan Git worktree |
+| `sp.skill.finishing-a-development-branch` | Verify and wrap up a branch | Periksa hasil dan tuntaskan branch |
+| `sp.skill.test-driven-development` | Write a failing test before code | Tulis tes yang gagal sebelum menulis kode |
+| `sp.skill.systematic-debugging` | Find the root cause before fixing | Cari akar masalah sebelum memperbaiki |
+| `sp.skill.verification-before-completion` | Check results before claiming success | Buktikan hasil sebelum bilang selesai |
+| `sp.skill.requesting-code-review` | Request a focused code review | Minta review kode yang terarah |
+| `sp.skill.receiving-code-review` | Assess feedback before making changes | Telaah masukan sebelum mengubah kode |
+| `sp.skill.writing-skills` | Write and test reusable skills | Tulis dan uji skill yang bisa dipakai ulang |
+| `sp.skill.diagnosing-superpowers` | Diagnose Superpowers workflow problems | Telusuri masalah alur kerja Superpowers |
 
 `--help` text is English-only in v1 (flags are English anyway).
