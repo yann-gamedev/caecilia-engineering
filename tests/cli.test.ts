@@ -12,6 +12,7 @@ import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { beforeAll, describe, expect, it } from "vitest";
 import { makeTarball } from "./fixtures/make-tarball.js";
+import * as pty from "node-pty";
 
 beforeAll(() => {
   execFileSync(process.execPath, ["node_modules/tsup/dist/cli-default.js"], {
@@ -106,6 +107,70 @@ describe("built CLI", () => {
       }
     },
   );
+  it("real PTY Ctrl+C during download exits 130 and removes staging", async () => {
+    const root = await mkdtemp(join(tmpdir(), "caecilia-pty-test-"));
+    const cwd = join(root, "project");
+    const temp = join(root, "tmp");
+    await mkdir(cwd);
+    await mkdir(temp);
+    const terminal = pty.spawn(
+      process.execPath,
+      [
+        "--import",
+        pathToFileURL(resolve("tests/fixtures/cli-preload.mjs")).href,
+        resolve("dist/cli.js"),
+        "--yes",
+        "--lang=en",
+        "--target=agents",
+        "--packs=grill-me",
+        "--cwd",
+        cwd,
+      ],
+      {
+        name: "xterm-color",
+        cols: 120,
+        rows: 30,
+        cwd: process.cwd(),
+        env: {
+          ...process.env,
+          NO_COLOR: "1",
+          TMP: temp,
+          TEMP: temp,
+          TMPDIR: temp,
+          CAECILIA_TEST_ROOT: root,
+          CAECILIA_TEST_MODE: "download",
+        },
+      },
+    );
+    let output = "";
+    let sent = false;
+    try {
+      const exit = await new Promise<number>((resolve, reject) => {
+        const timeout = setTimeout(() => {
+          terminal.kill();
+          reject(new Error(output));
+        }, 10000);
+        terminal.onData((data) => {
+          output += data;
+          if (!sent && output.includes("FETCH_READY")) {
+            sent = true;
+            terminal.write("\u0003");
+          }
+        });
+        terminal.onExit(({ exitCode }) => {
+          clearTimeout(timeout);
+          resolve(exitCode);
+        });
+      });
+      expect(sent).toBe(true);
+      expect(exit, output).toBe(130);
+      expect(output).toContain("Cancelled. Nothing was written.");
+      expect(await readdir(cwd)).toEqual([]);
+      expect(await readdir(temp)).toEqual([]);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  }, 15000);
   it("failed overwrite removal reports partial install even before any copy", async () => {
     const root = await mkdtemp(join(tmpdir(), "caecilia-remove-test-"));
     const cwd = join(root, "project");

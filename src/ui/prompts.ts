@@ -170,21 +170,9 @@ export function progress(
     repo: pack.repo,
     ref: `${pack.ref.slice(0, 7)}…`,
   });
-  if (!process.stdout.isTTY) {
-    console.log(start);
-    return {
-      done: () => console.log(t(lang, "download.done", { repo: pack.repo })),
-      fail: (reason) => console.error(reason),
-    };
-  }
-  const spinner = clack.spinner();
-  spinner.start(start);
+  console.log(start);
   return {
-    done() {
-      spinner.stop(pc.green(t(lang, "download.done", { repo: pack.repo })));
-    },
-    fail(reason) {
-      spinner.stop(pc.red(reason), 1);
-    },
+    done: () => console.log(t(lang, "download.done", { repo: pack.repo })),
+    fail: (reason) => console.error(reason),
   };
 }

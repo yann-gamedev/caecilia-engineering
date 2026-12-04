@@ -88,6 +88,7 @@ export async function installCommand(
         ),
     });
     // Staging is already removed here (withDownloads finally).
+    if (!commit.projectMutated) signal.throwIfAborted();
     if (commit.signals === 1) {
       ui.warn(t(lang, "commit.finishedAfterCancel"));
       return 130;

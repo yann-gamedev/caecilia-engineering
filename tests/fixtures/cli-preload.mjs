@@ -38,5 +38,23 @@ fs.rm = async (path, options) => {
   return rm(path, options);
 };
 syncBuiltinESMExports();
-globalThis.fetch = async () =>
-  new globalThis.Response(await fs.readFile(join(root, "fixture.tgz")));
+globalThis.fetch = async (_url, options) => {
+  if (mode === "download") {
+    // Ready only once fetch owns an abort listener; PTY test sends Ctrl+C here.
+    return new Promise((_resolve, reject) => {
+      options.signal.addEventListener(
+        "abort",
+        () => reject(options.signal.reason),
+        { once: true },
+      );
+      process.stdout.write("FETCH_READY\n");
+      const timer = globalThis.setInterval(() => {}, 1000);
+      options.signal.addEventListener(
+        "abort",
+        () => globalThis.clearInterval(timer),
+        { once: true },
+      );
+    });
+  }
+  return new globalThis.Response(await fs.readFile(join(root, "fixture.tgz")));
+};
