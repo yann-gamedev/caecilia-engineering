@@ -7,9 +7,9 @@ const pkg = JSON.parse(
 ) as { bin: Record<string, string>; engines: { node: string }; type: string };
 
 describe("scaffold", () => {
-  it("publishes an ESM Node 20 CLI with a shebang", () => {
+  it("publishes an ESM Node 22 CLI with a shebang", () => {
     expect(pkg.type).toBe("module");
-    expect(pkg.engines.node).toBe(">=20");
+    expect(pkg.engines.node).toBe(">=22");
     expect(pkg.bin["caecilia-engineering"]).toBe("dist/cli.js");
     expect(config).toMatchObject({
       entry: ["src/cli.ts"],

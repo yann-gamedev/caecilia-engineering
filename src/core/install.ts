@@ -1,14 +1,6 @@
-import {
-  cp,
-  lstat,
-  mkdir,
-  readFile,
-  rm,
-  rmdir,
-  writeFile,
-} from "node:fs/promises";
-import { dirname, isAbsolute, join } from "node:path";
-import { CancelError, RuntimeError } from "../errors.js";
+import { cp, lstat, mkdir, rm } from "node:fs/promises";
+import { dirname, isAbsolute } from "node:path";
+import { RuntimeError } from "../errors.js";
 import type {
   InstallPlan,
   LockedPack,
@@ -32,7 +24,17 @@ export interface Conflict extends AssembledSkill {
   ours: boolean;
   defaultChoice: "skip" | "overwrite";
 }
+// Shared with cli.ts, which owns SIGINT handling (SPEC §4.4).
+export interface CommitState {
+  /** projectMutated: set right before the first project mkdir/rm/cp. */
+  projectMutated: boolean;
+  /** Fully written destinations relative to cwd, e.g. ".agents/skills/design". */
+  written: string[];
+  /** SIGINTs received after the boundary; 2+ stops before the next skill. */
+  signals: number;
+}
 export interface InstallOptions extends DownloadOptions {
+  commit?: CommitState;
   prompt?: (conflict: Conflict) => Promise<ConflictChoice>;
   onAction?: (action: InstallAction) => void;
   onSkipped?: (action: InstallAction) => void;
@@ -113,80 +115,27 @@ export async function install(
       options.signal?.throwIfAborted();
       if (plan.dryRun) return { actions, lockfile: old };
 
-      // Cancellation only: back up overwritten folders and lockfile before mutation.
-      const backups = new Map<string, string>();
-      const changed: string[] = [];
-      const createdDirs: string[] = [];
-      const lockPath = await safePath(
-        plan.cwd,
-        ".agents/caecilia-engineering.lock.json",
-      );
-      const lockBytes = await readFile(lockPath).catch((error: unknown) => {
-        if (!isMissing(error)) throw error;
-        return undefined;
-      });
-      for (const action of actions) {
-        if (action.action === "skip") continue;
-        let dir = dirname(action.destination);
-        while (dir !== plan.cwd) {
-          if (
-            !(await lstat(dir).catch(() => undefined)) &&
-            !createdDirs.includes(dir)
-          )
-            createdDirs.push(dir);
-          dir = dirname(dir);
-        }
-        if (action.action === "overwrite") {
-          const backup = join(downloads.root, `backup-${backups.size}`);
-          await cp(action.destination, backup, {
-            recursive: true,
-            dereference: false,
-          });
-          backups.set(action.destination, backup);
-        }
-      }
-      const agents = join(plan.cwd, ".agents");
-      if (
-        !(await lstat(agents).catch(() => undefined)) &&
-        !createdDirs.includes(agents)
-      )
-        createdDirs.push(agents);
-      options.signal?.throwIfAborted();
-      const restore = async () => {
-        for (const path of changed.reverse()) {
-          await rm(path, { recursive: true, force: true });
-          const backup = backups.get(path);
-          if (backup)
-            await cp(backup, path, { recursive: true, dereference: false });
-        }
-        if (lockBytes) await writeFile(lockPath, lockBytes);
-        else await rm(lockPath, { force: true });
-        for (const dir of createdDirs.sort((a, b) => b.length - a.length)) {
-          await rmdir(dir).catch((error: unknown) => {
-            if (!isMissing(error)) throw error;
-          });
-        }
-      };
-      const cancelIfNeeded = async () => {
-        if (!options.signal?.aborted) return;
-        try {
-          await restore();
-        } catch (cause) {
-          throw new RuntimeError("Cancellation restore failed", { cause });
-        }
-        throw new CancelError();
+      // No backups: past the boundary, cancellation is deferred, not rolled back.
+      const commit = options.commit ?? {
+        projectMutated: false,
+        written: [],
+        signals: 0,
       };
       const updates: Record<string, LockedPack> = {};
       let failure: unknown;
       try {
         for (const action of actions) {
-          options.signal?.throwIfAborted();
+          if (commit.signals >= 2) break;
           if (action.action === "skip") continue;
           const destination = await safePath(
             plan.cwd,
             `${action.target}/${action.skill.name}`,
           );
-          changed.push(destination);
+          if (!commit.projectMutated) {
+            // Commit boundary: no await between the last abort check and mkdir.
+            options.signal?.throwIfAborted();
+            commit.projectMutated = true;
+          }
           await mkdir(dirname(destination), { recursive: true });
           if (action.action === "overwrite")
             await rm(destination, { recursive: true, force: true });
@@ -196,6 +145,7 @@ export async function install(
               recursive: true,
               dereference: false,
             });
+          commit.written.push(`${action.target}/${action.skill.name}`);
           const update = (updates[action.pack.id] ??= {
             repo: action.pack.repo,
             ref: action.pack.ref,
@@ -216,9 +166,9 @@ export async function install(
             update.skills.push(action.skill.name);
         }
       } catch (cause) {
+        if (!commit.projectMutated) throw cause;
         failure = cause;
       }
-      await cancelIfNeeded();
       const lockfile = Object.keys(updates).length
         ? mergeLockfile(old, updates, registry, version)
         : old;
@@ -231,7 +181,6 @@ export async function install(
           });
         }
       }
-      await cancelIfNeeded();
       if (failure)
         throw new RuntimeError("Installation copy failed", { cause: failure });
       return { actions, lockfile };

@@ -12,7 +12,19 @@ const { version } = JSON.parse(
 ) as { version: string };
 let lang = detectLocale();
 const controller = new AbortController();
-const cancel = () => controller.abort(new CancelError());
+const commit = { projectMutated: false, written: [] as string[], signals: 0 };
+// Sole SIGINT owner: abort before the commit boundary, defer after it.
+const cancel = () => {
+  if (!commit.projectMutated) return controller.abort(new CancelError());
+  commit.signals++;
+  if (commit.signals === 1) ui.warn(t(lang, "commit.finishing"));
+  else if (commit.signals === 2)
+    ui.warn(
+      t(lang, "commit.forcedExit", {
+        skills: `[${commit.written.join(", ")}]`,
+      }),
+    );
+};
 process.on("SIGINT", cancel);
 try {
   const registry = await loadRegistry();
@@ -35,6 +47,7 @@ try {
       (selected) => {
         lang = selected;
       },
+      commit,
     );
 } catch (error) {
   if (error instanceof CancelError) {

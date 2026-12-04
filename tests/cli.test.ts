@@ -1,8 +1,17 @@
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdtemp, rm } from "node:fs/promises";
+import {
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  rm,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 import { beforeAll, describe, expect, it } from "vitest";
+import { makeTarball } from "./fixtures/make-tarball.js";
 
 beforeAll(() => {
   execFileSync(process.execPath, ["node_modules/tsup/dist/cli-default.js"], {
@@ -17,6 +26,86 @@ const run = (...args: string[]) =>
   });
 
 describe("built CLI", () => {
+  it.each(["first", "second", "cleanup"])(
+    "%s SIGINT retains commit state through cleanup and exits 130",
+    async (mode) => {
+      const root = await mkdtemp(join(tmpdir(), "caecilia-signal-test-"));
+      const cwd = join(root, "project");
+      const temp = join(root, "tmp");
+      await mkdir(cwd);
+      await mkdir(temp);
+      await writeFile(
+        join(root, "fixture.tgz"),
+        makeTarball([
+          { path: "root/LICENSE", body: "license" },
+          { path: "root/skills/productivity/grill-me/SKILL.md", body: "first" },
+          {
+            path: "root/skills/productivity/grilling/SKILL.md",
+            body: "second",
+          },
+        ]),
+      );
+      try {
+        const result = spawnSync(
+          process.execPath,
+          [
+            "--import",
+            pathToFileURL(resolve("tests/fixtures/cli-preload.mjs")).href,
+            "dist/cli.js",
+            "--yes",
+            "--lang=en",
+            "--target=both",
+            "--packs=grill-me",
+            "--cwd",
+            cwd,
+          ],
+          {
+            encoding: "utf8",
+            env: {
+              ...process.env,
+              NO_COLOR: "1",
+              TMP: temp,
+              TEMP: temp,
+              TMPDIR: temp,
+              CAECILIA_TEST_ROOT: root,
+              CAECILIA_TEST_MODE: mode,
+            },
+          },
+        );
+        const output = result.stdout + result.stderr;
+        expect(result.status, output).toBe(130);
+        expect(output).toContain(
+          "Cancellation requested. Finishing installation",
+        );
+        expect(output).not.toContain("Cancelled. Nothing was written.");
+        if (mode === "second") {
+          expect(output).toContain(
+            "Fully written so far: [.agents/skills/grill-me]",
+          );
+          expect(output).not.toContain("Installation and lockfile completed");
+          expect(await readdir(cwd)).toEqual([".agents"]);
+        } else
+          expect(output).toContain(
+            "Installation and lockfile completed after cancellation",
+          );
+        const lock = JSON.parse(
+          await readFile(
+            join(cwd, ".agents/caecilia-engineering.lock.json"),
+            "utf8",
+          ),
+        );
+        expect(lock.packs["grill-me"].skills).toEqual(["grill-me", "grilling"]);
+        expect(lock.packs["grill-me"].targets).toEqual(
+          mode === "second"
+            ? [".agents/skills"]
+            : [".agents/skills", ".claude/skills"],
+        );
+        expect(await readdir(temp)).toEqual([]);
+      } finally {
+        await rm(root, { recursive: true, force: true });
+      }
+    },
+  );
   it("prints help/version without a TTY", () => {
     const help = run("--help");
     expect(help.status).toBe(0);

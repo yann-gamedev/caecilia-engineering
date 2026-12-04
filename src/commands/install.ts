@@ -1,10 +1,10 @@
 import { relative } from "node:path";
 import type { CliOptions } from "../args.js";
-import { install } from "../core/install.js";
+import { install, type CommitState } from "../core/install.js";
 import { getPack } from "../core/registry.js";
 import { resolvePack } from "../core/resolve.js";
 import { readLockfile } from "../core/lockfile.js";
-import { CancelError, RuntimeError } from "../errors.js";
+import { CancelError } from "../errors.js";
 import { detectLocale, t } from "../i18n.js";
 import type { InstallPlan, Lang, Registry, TargetDir } from "../types.js";
 import { done, dryRunAction, notes, summary } from "../ui/format.js";
@@ -16,6 +16,7 @@ export async function installCommand(
   version: string,
   signal: AbortSignal,
   setLang: (lang: Lang) => void,
+  commit: CommitState = { projectMutated: false, written: [], signals: 0 },
 ): Promise<number> {
   const lang = options.lang ?? (await ui.language(detectLocale()));
   setLang(lang);
@@ -51,6 +52,7 @@ export async function installCommand(
   try {
     const result = await install(plan, registry, version, {
       signal,
+      commit,
       onDownloadStart: (pack) => {
         progress = ui.progress(lang, pack);
       },
@@ -91,6 +93,12 @@ export async function installCommand(
         await cp(source, destination, { recursive: true, dereference: false });
       },
     });
+    // Staging is already removed here (withDownloads finally).
+    if (commit.signals === 1) {
+      ui.warn(t(lang, "commit.finishedAfterCancel"));
+      return 130;
+    }
+    if (commit.signals > 1) return 130;
     if (plan.dryRun) ui.outro(t(lang, "dryRun.notice"));
     else {
       ui.note(done(plan, result.actions));
@@ -100,23 +108,12 @@ export async function installCommand(
     }
     return 0;
   } catch (error) {
+    // Before the boundary a cancel writes nothing; after it, signals never abort.
     if (
-      error instanceof CancelError ||
-      (signal.aborted &&
-        !(
-          error instanceof RuntimeError &&
-          error.message === "Cancellation restore failed"
-        ))
+      !commit.projectMutated &&
+      (error instanceof CancelError || signal.aborted)
     )
       throw new CancelError();
-    if (
-      error instanceof RuntimeError &&
-      error.message === "Cancellation restore failed"
-    )
-      throw new RuntimeError(
-        t(lang, "error.rollback", { reason: String(error.cause) }),
-        { cause: error },
-      );
     ui.error(
       t(lang, "error.runtime", {
         reason: error instanceof Error ? error.message : String(error),
@@ -126,6 +123,6 @@ export async function installCommand(
       ui.warn(t(lang, "error.nothingWritten"));
       ui.warn(t(lang, "error.networkHint"));
     } else ui.warn(t(lang, "error.partial"));
-    return 1;
+    return commit.signals ? 130 : 1;
   }
 }

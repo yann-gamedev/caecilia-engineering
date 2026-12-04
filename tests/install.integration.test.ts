@@ -258,39 +258,85 @@ describe("install integration", () => {
     expect(await snapshot(cwd)).toEqual(before);
   });
 
-  it("Ctrl+C during copying restores original bytes and lockfile", async () => {
-    await install(plan, registry, "1", options());
-    await writeFile(join(cwd, ".agents/skills/first/SKILL.md"), "user version");
-    const before = await snapshot(cwd);
+  it("abort before the commit boundary writes nothing", async () => {
     const controller = new AbortController();
-    const copy = async (source: string, destination: string) => {
-      await cp(source, destination, { recursive: true });
+    const commit = { projectMutated: false, written: [], signals: 0 };
+    const prompt = vi.fn(async () => {
       controller.abort(new CancelError());
-    };
+      return "overwrite" as const;
+    });
+    await mkdir(join(cwd, ".agents/skills/first"), { recursive: true });
+    const before = await snapshot(cwd);
     await expect(
-      install({ ...plan, force: true }, registry, "2", {
+      install({ ...plan, interactive: true }, registry, "1", {
         ...options(),
         signal: controller.signal,
-        copy,
+        commit,
+        prompt,
       }),
     ).rejects.toBeInstanceOf(CancelError);
+    expect(commit.projectMutated).toBe(false);
     expect(await snapshot(cwd)).toEqual(before);
   });
 
-  it("Ctrl+C during fresh copying removes all created files/directories", async () => {
-    const controller = new AbortController();
-    const copy = async (source: string, destination: string) => {
-      await cp(source, destination, { recursive: true });
-      controller.abort(new CancelError());
+  it("first SIGINT after the boundary is deferred: all copies and lockfile complete", async () => {
+    const commit = {
+      projectMutated: false,
+      written: [] as string[],
+      signals: 0,
     };
-    await expect(
-      install(plan, registry, "1", {
-        ...options(),
-        signal: controller.signal,
-        copy,
-      }),
-    ).rejects.toBeInstanceOf(CancelError);
-    expect(await snapshot(cwd)).toEqual({});
+    const copy = async (source: string, destination: string) => {
+      expect(commit.projectMutated).toBe(true);
+      commit.signals = 1;
+      await cp(source, destination, { recursive: true });
+    };
+    await install(plan, registry, "1", { ...options(), commit, copy });
+    expect(commit.written).toEqual([
+      ".agents/skills/first",
+      ".agents/skills/second",
+      ".claude/skills/first",
+      ".claude/skills/second",
+    ]);
+    expect((await readLockfile(cwd))?.packs.test).toMatchObject({
+      targets: plan.targets,
+      skills: ["first", "second"],
+    });
+  });
+
+  it("second SIGINT finishes the in-flight skill, stops before the next, records completed", async () => {
+    const commit = {
+      projectMutated: false,
+      written: [] as string[],
+      signals: 0,
+    };
+    const copy = async (source: string, destination: string) => {
+      commit.signals++;
+      await cp(source, destination, { recursive: true });
+    };
+    await install(plan, registry, "1", { ...options(), commit, copy });
+    expect(commit.written).toEqual([
+      ".agents/skills/first",
+      ".agents/skills/second",
+    ]);
+    await expect(lstat(join(cwd, ".claude"))).rejects.toThrow();
+    expect((await readLockfile(cwd))?.packs.test).toMatchObject({
+      targets: [".agents/skills"],
+      skills: ["first", "second"],
+    });
+  });
+
+  it("no backup copies are made in staging during overwrite", async () => {
+    await install(plan, registry, "1", options());
+    const seen: string[] = [];
+    const copy = async (source: string, destination: string) => {
+      seen.push(...(await readdir(join(source, "..", ".."))));
+      await cp(source, destination, { recursive: true });
+    };
+    await install({ ...plan, force: true }, registry, "2", {
+      ...options(),
+      copy,
+    });
+    expect(seen.some((name) => name.startsWith("backup-"))).toBe(false);
   });
 
   it("copy failure preserves completed skills and records only completed writes", async () => {
