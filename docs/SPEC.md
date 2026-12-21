@@ -11,7 +11,7 @@ Technical specification. Read `PRD.md` for the why and `DESIGN.md` for screens a
 | Prompts | `@clack/prompts` | single UI library, do not mix with inquirer/prompts |
 | Colors | `picocolors` | respects `NO_COLOR` |
 | Arg parsing | `node:util` `parseArgs` | no extra dependency |
-| Tarball extract | `tar` (npm, v7) | streaming extract with `filter` |
+| Tarball extract | `tar` (npm, v8) | streaming extract with `filter` |
 | HTTP | global `fetch` (undici) | proxy via `undici` `EnvHttpProxyAgent` when `HTTPS_PROXY`/`HTTP_PROXY` is set |
 | Tests | `vitest` | unit + one integration test with a local tarball fixture |
 | Lint/format | `eslint` + `prettier` (default config) | |

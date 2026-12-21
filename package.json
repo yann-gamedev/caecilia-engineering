@@ -28,7 +28,7 @@
   "dependencies": {
     "@clack/prompts": "^0.11.0",
     "picocolors": "^1.1.1",
-    "tar": "^7.5.2",
+    "tar": "^8.1.12",
     "undici": "^6.21.3"
   },
   "devDependencies": {

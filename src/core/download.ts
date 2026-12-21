@@ -2,9 +2,8 @@ import { mkdtemp, mkdir, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Readable } from "node:stream";
-import { pipeline } from "node:stream/promises";
 import { setTimeout as sleep } from "node:timers/promises";
-import { x } from "tar";
+import { extract } from "tar";
 import { EnvHttpProxyAgent } from "undici";
 import { CoreError, rawReason } from "../errors.js";
 import type { InstallPlan, Pack, PlanItem } from "../types.js";
@@ -146,7 +145,14 @@ async function download(
       if (!response.body)
         throw new RetryError(new CoreError("DOWNLOAD_EMPTY_BODY"));
       let unsafe: unknown;
-      const extract = x({
+      // tar 8 has no abort hook: destroy the input to stop extraction.
+      const stop = new AbortController();
+      const input = Readable.fromWeb(
+        response.body as Parameters<typeof Readable.fromWeb>[0],
+        { signal: AbortSignal.any([signal, stop.signal]) },
+      );
+      const extraction = extract({
+        input,
         cwd: directory,
         strip: 1,
         strict: true,
@@ -183,19 +189,14 @@ async function download(
             );
           } catch (error) {
             unsafe = error;
-            extract.abort(error as Error);
+            stop.abort(error);
             return false;
           }
         },
       });
       try {
-        await pipeline(
-          Readable.fromWeb(
-            response.body as Parameters<typeof Readable.fromWeb>[0],
-          ),
-          extract,
-          { signal },
-        );
+        await extraction;
+        if (unsafe) throw unsafe;
       } catch (cause) {
         if (unsafe) throw unsafe;
         if (signal.aborted || cause instanceof TypeError)
