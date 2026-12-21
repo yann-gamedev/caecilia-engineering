@@ -1,6 +1,26 @@
 {
   "name": "caecilia-engineering",
   "version": "1.0.0",
+  "description": "Bilingual (English / Bahasa Indonesia) installer for curated agent-skill packs into .agents/skills/ and .claude/skills/.",
+  "keywords": [
+    "agent-skills",
+    "skills",
+    "claude",
+    "claude-code",
+    "ai-agents",
+    "cli",
+    "installer"
+  ],
+  "homepage": "https://github.com/yann-gamedev/caecilia-engineering#readme",
+  "bugs": {
+    "url": "https://github.com/yann-gamedev/caecilia-engineering/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/yann-gamedev/caecilia-engineering.git"
+  },
+  "license": "MIT",
+  "author": "Chris",
   "type": "module",
   "private": false,
   "bin": {
